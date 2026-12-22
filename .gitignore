@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.zip
+*.log
+*.tmp
+.env*
+temp/
+tmp/
+backups/
+browser/
+profiles/
+fish.json
+*.ndjson
+*.sqlite
+*.db
+
+# 设计稿、演练记录含本机路径，只留本机
+docs/

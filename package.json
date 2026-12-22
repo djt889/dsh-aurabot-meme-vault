@@ -1,0 +1,25 @@
+{
+  "name": "@dafeiyu/meme-vault",
+  "version": "1.0.0",
+  "description": "梗百科 MemeVault：本地 Markdown 梗库 + AuraBot 自动参考注入、增量同步与采集、审核区、热度与浏览面板。",
+  "type": "module",
+  "main": "index.mjs",
+  "license": "MIT",
+  "author": "djt889 (https://github.com/djt889)",
+  "repository": { "type": "git", "url": "https://github.com/djt889/dsh-aurabot-meme-vault" },
+  "engines": { "node": ">=22.5" },
+  "aurabot": {
+    "api": 3,
+    "displayName": "梗百科（MemeVault）",
+    "category": "tool",
+    "minPluginVersion": "2.0.0-beta.48",
+    "capabilities": ["network", "filesystem", "plugin-config", "process"],
+    "platforms": ["*"]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "drill": "node scripts/import-drill.mjs",
+    "bench": "node --expose-gc scripts/bench.mjs"
+  },
+  "files": ["index.mjs", "lib", "assets", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "CHANGES.md"]
+}

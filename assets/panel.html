@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mv-token" content="__MV_TOKEN__">
+<title>梗库浏览 · 梗百科</title>
+<style>
+  :root {
+    --bg:#f5f6f8; --card:#fff; --ink:#1f2329; --ink2:#4b5563; --muted:#6b7280; --faint:#9ca3af; --line:#e6e8eb; --soft:#f8f9fb;
+    --accent:#2f5bd3; --accent2:#2449b3; --accent-bg:#eef3fd;
+    --ok:#0f7a55; --ok-bg:#e9f7f1; --warn:#a3610a; --warn-bg:#fdf5e6; --danger:#b42318; --danger-bg:#fdf0ef; --mute-bg:#f1f2f4;
+    --r:12px; --r-sm:8px; --gap:16px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+  button { cursor:pointer; font:inherit; color:inherit; }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .hidden { display:none !important; }
+
+  /* 头部 */
+  header { background:var(--card); border-bottom:1px solid var(--line); }
+  .head { max-width:1440px; margin:0 auto; padding:18px 24px 16px; }
+  .head h1 { margin:0; font-size:20px; font-weight:700; letter-spacing:.01em; display:flex; align-items:center; gap:10px; }
+  .logo { width:28px; height:28px; border-radius:8px; background:var(--accent); color:#fff; display:inline-grid; place-items:center; font-size:15px; font-weight:700; }
+  .head .sub { color:var(--muted); font-size:13px; margin-top:4px; }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .stat { display:inline-flex; align-items:baseline; gap:5px; background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .stat b { color:var(--ink); font-size:14px; font-weight:600; }
+  .stat.note { background:transparent; border-style:dashed; }
+
+  /* 主体两栏 */
+  main { display:grid; grid-template-columns:minmax(340px, 1fr) minmax(380px, 1.1fr); gap:var(--gap); padding:var(--gap) 24px 40px; max-width:1440px; margin:0 auto; align-items:start; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:0 1px 2px rgba(16,24,40,.04); min-width:0; }
+  .side { position:sticky; top:var(--gap); }
+  @media (max-width: 980px) {
+    main { grid-template-columns:1fr; padding:12px 12px 32px; gap:12px; }
+    .head { padding:14px 14px 12px; }
+    .side { position:static; }
+  }
+
+  /* 标签页 */
+  .tabs { display:flex; gap:2px; padding:8px 10px 0; border-bottom:1px solid var(--line); overflow-x:auto; overflow-y:hidden; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { border:0; background:transparent; padding:9px 12px 10px; font-size:14px; color:var(--muted); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+  .tab:hover { color:var(--ink); }
+  .tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  .tab .n { display:inline-block; min-width:18px; text-align:center; background:var(--mute-bg); color:var(--ink2); border-radius:999px; font-size:11px; line-height:17px; padding:0 6px; margin-left:5px; font-weight:500; }
+  .tab.active .n { background:var(--accent-bg); color:var(--accent); }
+
+  /* 筛选 */
+  .filters { display:flex; gap:8px; padding:12px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  input[type=search], select, input[type=text] { border:1px solid var(--line); border-radius:var(--r-sm); padding:7px 10px; font:inherit; font-size:13.5px; background:#fff; color:var(--ink); outline:none; min-width:0; }
+  input[type=search] { flex:1 1 200px; }
+  select { flex:0 1 auto; max-width:180px; }
+  input:focus, select:focus, button:focus-visible { border-color:#9db4ee; box-shadow:0 0 0 3px rgba(47,91,211,.14); outline:none; }
+
+  /* 按钮 */
+  .btn { border:1px solid var(--line); background:#fff; border-radius:var(--r-sm); padding:6px 12px; font-size:13px; line-height:1.5; white-space:nowrap; }
+  .btn:hover { background:var(--soft); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover { background:var(--accent2); }
+  .btn.ok { color:var(--ok); border-color:#bfe6d5; }
+  .btn.ok:hover { background:var(--ok-bg); }
+  .btn.danger { color:var(--danger); border-color:#f3c7c3; }
+  .btn.danger:hover { background:var(--danger-bg); }
+  .btn.link { border-color:transparent; background:transparent; color:var(--accent); padding:4px 6px; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+
+  /* 列表 */
+  .list { padding:6px; display:flex; flex-direction:column; gap:2px; max-height:calc(100vh - 300px); min-height:280px; overflow:auto; }
+  @media (max-width: 980px) { .list { max-height:none; min-height:0; } }
+  .item { text-align:left; border:1px solid transparent; background:transparent; border-radius:10px; padding:10px 12px; display:block; width:100%; }
+  .item:hover { background:var(--soft); }
+  .item.active { background:var(--accent-bg); border-color:#cfdcf8; }
+  .item .t { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .item .t .name { font-weight:600; font-size:15px; }
+  .item .s { color:var(--ink2); font-size:13px; margin-top:3px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .item .m { color:var(--faint); font-size:12px; margin-top:6px; display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center; }
+  .pager { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-top:1px solid var(--line); color:var(--muted); font-size:12.5px; }
+
+  /* 小部件 */
+  .badge { display:inline-block; border-radius:999px; padding:0 8px; font-size:11.5px; line-height:20px; font-weight:500; white-space:nowrap; }
+  .b-ok { background:var(--ok-bg); color:var(--ok); }
+  .b-warn { background:var(--warn-bg); color:var(--warn); }
+  .b-mute { background:var(--mute-bg); color:var(--muted); }
+  .b-info { background:var(--accent-bg); color:var(--accent); }
+  .chip { display:inline-block; background:var(--mute-bg); color:var(--ink2); border-radius:999px; padding:0 9px; font-size:12px; line-height:21px; border:0; }
+  button.chip:hover { background:var(--accent-bg); color:var(--accent); }
+  .chip.warn { background:var(--warn-bg); color:var(--warn); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .heat { display:inline-flex; align-items:center; gap:5px; }
+  .heat .bar { display:inline-flex; gap:2px; }
+  .heat .bar i { width:5px; height:10px; border-radius:2px; background:#e3e6ea; display:block; }
+  .heat .bar i.on { background:#e8833a; }
+  .src { color:var(--muted); }
+
+  /* 空状态 */
+  .empty { color:var(--muted); text-align:center; padding:40px 20px; font-size:13.5px; }
+  .empty .ico { width:44px; height:44px; margin:0 auto 10px; border-radius:50%; background:var(--mute-bg); display:grid; place-items:center; font-size:20px; color:var(--faint); }
+  .empty .ttl { color:var(--ink); font-size:15px; font-weight:600; margin-bottom:4px; }
+  .empty .btns { margin-top:14px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .empty.err .ico { background:var(--danger-bg); color:var(--danger); }
+  .skeleton { padding:10px 12px; }
+  .skeleton div { height:12px; border-radius:6px; background:linear-gradient(90deg,#eef0f3 25%,#f6f7f9 50%,#eef0f3 75%); background-size:200% 100%; animation:sk 1.2s infinite linear; margin:6px 0; }
+  @keyframes sk { from { background-position:200% 0; } to { background-position:-200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton div { animation:none; } }
+
+  /* 详情 */
+  .detail { padding:20px 22px 24px; min-height:360px; max-height:calc(100vh - 2 * var(--gap)); overflow:auto; }
+  @media (max-width: 980px) { .detail { max-height:none; min-height:0; padding:16px; } }
+  .back { display:none; margin:-4px 0 8px -6px; }
+  @media (max-width: 980px) { .back { display:inline-block; } }
+  .detail h2 { margin:0; font-size:22px; line-height:1.35; word-break:break-word; }
+  .meta { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:10px 0 14px; font-size:12.5px; color:var(--muted); }
+  .field { margin:16px 0; }
+  .field h3 { margin:0 0 4px; font-size:12.5px; color:var(--muted); font-weight:600; letter-spacing:.04em; }
+  .field .v { white-space:pre-wrap; word-break:break-word; font-size:14.5px; }
+  .field .v.emptyv { color:var(--faint); }
+  .lead { font-size:15px; }
+  .sources { list-style:none; padding:0; margin:4px 0 0; font-size:13px; display:flex; flex-direction:column; gap:6px; }
+  .sources li { padding:8px 10px; background:var(--soft); border:1px solid var(--line); border-radius:var(--r-sm); word-break:break-word; }
+  .sources .lic { color:var(--muted); font-size:12px; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); align-items:center; }
+  .actions input[type=text] { flex:0 1 170px; }
+  .notice { border-radius:10px; padding:10px 12px; margin:12px 0; font-size:13px; }
+  .notice.warn { background:var(--warn-bg); border:1px solid #f2dcb3; }
+  .notice.warn b { color:var(--warn); }
+  .hint { color:var(--muted); font-size:12.5px; }
+
+  /* 概览（未选中时） */
+  .overview h2 { font-size:18px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin:14px 0 6px; }
+  @media (max-width: 520px) { .grid4 { grid-template-columns:repeat(2, 1fr); } }
+  .kpi { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .kpi .n { font-size:22px; font-weight:700; line-height:1.2; }
+  .kpi .l { color:var(--muted); font-size:12px; }
+  .kpi.warn .n { color:var(--warn); }
+
+  /* 卡片列表（审核 / 生词 / 回收站） */
+  .pane { padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .section-title { font-size:13px; color:var(--ink2); font-weight:600; margin:6px 2px 0; }
+  .section-desc { font-size:12.5px; color:var(--muted); margin:0 2px 4px; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff; }
+  .card h4 { margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:6px; flex-wrap:wrap; word-break:break-word; }
+  .card .inc { white-space:pre-wrap; background:var(--soft); border-radius:var(--r-sm); padding:8px 10px; margin:8px 0 0; font-size:13px; color:var(--ink2); max-height:120px; overflow:auto; }
+  .card .actions { margin-top:10px; padding-top:0; border-top:0; }
+  .trashitem { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .trashitem .t { font-weight:600; word-break:break-word; }
+  .termrow { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 12px; }
+  .termrow h4 { margin:0; }
+  .termrow .hint { margin-top:2px; }
+
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1f2329; color:#fff; padding:9px 16px; border-radius:10px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; max-width:80vw; z-index:10; }
+  .toast.show { opacity:.96; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head">
+    <h1><span class="logo" aria-hidden="true">梗</span>梗库浏览</h1>
+    <div class="sub">梗百科 · 机器人在群聊里认得的流行梗都收在这里，新梗要你审核后才会启用。只在本机打开。</div>
+    <div class="stats" id="stats"><span class="stat note">正在读取统计…</span></div>
+  </div>
+</header>
+<main>
+  <section class="panel" id="listPanel">
+    <div class="tabs" id="tabs" role="tablist">
+      <button class="tab active" data-tab="all" role="tab" aria-selected="true">全部梗库</button>
+      <button class="tab" data-tab="review" role="tab" aria-selected="false">待审核<span class="n" id="reviewN">0</span></button>
+      <button class="tab" data-tab="group" role="tab" aria-selected="false">群聊生词<span class="n" id="groupN">0</span></button>
+      <button class="tab" data-tab="trash" role="tab" aria-selected="false">回收站<span class="n" id="trashN">0</span></button>
+    </div>
+    <div id="allPane">
+      <div class="filters">
+        <input type="search" id="q" placeholder="搜梗名、别名或拼音首字母" autocomplete="off" aria-label="搜索">
+        <select id="status" aria-label="按状态筛选">
+          <option value="">全部状态</option><option value="active">已收录</option><option value="review">待审核</option><option value="stale">已冷却</option>
+        </select>
+        <select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
+        <button class="btn primary" id="doSearch">搜索</button>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="pager"><button class="btn" id="prev">上一页</button><span id="pageInfo"></span><button class="btn" id="next">下一页</button></div>
+    </div>
+    <div id="reviewPane" class="hidden"><div id="reviewBody" class="pane"></div></div>
+    <div id="groupPane" class="hidden"><div id="groupBody" class="pane"></div></div>
+    <div id="trashPane" class="hidden"><div id="trashBody" class="pane"></div></div>
+  </section>
+  <section class="panel side" id="detailPanel" aria-live="polite">
+    <div class="detail" id="detail"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function(){
+  'use strict';
+  const token = document.querySelector('meta[name="mv-token"]').content;
+  const $ = (id) => document.getElementById(id);
+  const state = { tab:'all', q:'', status:'', tag:'', offset:0, limit:30, total:0, selected:null, stats:null, tags:[], group:null };
+  const narrow = window.matchMedia('(max-width: 980px)');
+  function el(tag, attrs, ...children){
+    const n = document.createElement(tag);
+    if (attrs) for (const [k,v] of Object.entries(attrs)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of children.flat()) { if (c === null || c === undefined || c === false) continue; n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }
+    return n;
+  }
+  let toastTimer = null;
+  function toast(msg, bad){
+    const t = $('toast'); t.textContent = String(msg || ''); t.style.background = bad ? '#7a1d16' : '#1f2329'; t.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+  async function getJson(path){
+    let res;
+    try { res = await fetch(path, { headers:{ 'Accept':'application/json' }, cache:'no-store' }); }
+    catch (e) { throw new Error('连不上梗库服务，可能机器人没在运行。'); }
+    let data = null; try { data = await res.json(); } catch (e) {}
+    if (!res.ok || !data || data.ok === false) throw new Error((data && data.message) || ('读取失败（' + res.status + '）'));
+    return data;
+  }
+  async function post(path, body){
+    let res;
+    try { res = await fetch(path, { method:'POST', headers:{ 'Content-Type':'application/json', 'X-MV-Token':token }, body:JSON.stringify(body || {}) }); }
+    catch (e) { return { ok:false, message:'连不上梗库服务，操作没有执行。' }; }
+    let data = null; try { data = await res.json(); } catch (e) {}
+    return data || { ok:false, message:'操作失败（' + res.status + '）' };
+  }
+
+  // 状态与字段的中文展示：未知值原样兜底
+  const STATUS = {
+    active:  { label:'已收录', cls:'ok',   tip:'正常使用中，机器人能认出这条梗' },
+    review:  { label:'待审核', cls:'warn', tip:'新收集到的梗，等你确认后才会启用' },
+    stale:   { label:'已冷却', cls:'mute', tip:'最近很少有人提，热度降下来了；再被提到会自动恢复' },
+    external:{ label:'外部词典', cls:'info', tip:'来自在线词典，不在本地梗库里' },
+    trash:   { label:'回收站', cls:'mute' }, deleted:{ label:'已删除', cls:'mute' },
+  };
+  const statusLabel = (s) => (STATUS[s] ? STATUS[s].label : String(s || '未知'));
+  function badge(status){ const s = STATUS[status]; return el('span', { class:'badge b-' + (s ? s.cls : 'mute'), title: s && s.tip, text: statusLabel(status) }); }
+  const SOURCE_TAGS = new Set(['词库导入', 'B站热门', 'B站联想', '贴吧热榜', '站点采集', '平台线索', '群聊生词']);
+  const SOURCE_TYPES = { 'group-chat':'群聊统计', manual:'手工录入', v1:'旧版梗库', 'v1-manual':'旧版梗库（手工）', 'official-import':'官方梗库导入', 'official-manual':'官方梗库（手工）' };
+  const TRASH_REASON = { 'owner-delete':'你删除的', 'review-delete':'审核时删除', 'merged-review':'审核时合并进其他梗', 'user-delete':'文档被删除', 'manual-delete':'手动删除', delete:'已删除' };
+  const fmtTime = (iso) => String(iso || '').replace('T', ' ').slice(0, 16);
+  const fmtHeat = (h) => String(Math.round((Number(h) || 0) * 10) / 10);
+  const humanReason = (s) => String(s || '').replace(/^LLM\s*/, 'AI ');
+  // 候选条目的 summary 是「待整理：原因」占位，不是真释义
+  const realSummary = (s) => (/^待整理[:：]/.test(String(s || '')) ? '' : String(s || ''));
+  function heatLevel(h){ h = Number(h) || 0; return h >= 8 ? 5 : h >= 4 ? 4 : h >= 2 ? 3 : h >= 0.8 ? 2 : h > 0.05 ? 1 : 0; }
+  function heat(h, withNum){
+    const lv = heatLevel(h), bar = el('span', { class:'bar', 'aria-hidden':'true' });
+    for (let i = 0; i < 5; i++) bar.appendChild(el('i', { class: i < lv ? 'on' : null }));
+    return el('span', { class:'heat', title:'热度 ' + fmtHeat(h) + '（越多人提越高，久不提会慢慢降）' }, '热度', bar, withNum ? fmtHeat(h) : null);
+  }
+  function splitTags(tags){
+    const src = [], other = [];
+    for (const t of tags || []) (SOURCE_TAGS.has(t) ? src : other).push(t);
+    return { src, other };
+  }
+  function tagChip(t){ return el('span', { class:'chip' + (t === '待整理' ? ' warn' : ''), text:t }); }
+  function sourceName(s){ return (s && SOURCE_TYPES[s.type]) || (s && s.name) || '未命名来源'; }
+
+  function emptyState(opts){
+    return el('div', { class:'empty' + (opts.err ? ' err' : '') },
+      el('div', { class:'ico', 'aria-hidden':'true', text: opts.icon || (opts.err ? '!' : '○') }),
+      opts.title ? el('div', { class:'ttl', text:opts.title }) : null,
+      opts.text ? el('div', { text:opts.text }) : null,
+      (opts.buttons || []).length ? el('div', { class:'btns' }, opts.buttons) : null);
+  }
+  function errorState(msg, retry){ return emptyState({ err:true, title:'没读到数据', text:msg, buttons:[el('button', { class:'btn', text:'重试', onclick:retry })] }); }
+  function skeleton(n){ const box = el('div'); for (let i = 0; i < n; i++) box.appendChild(el('div', { class:'skeleton' }, el('div', { style:'width:38%' }), el('div', { style:'width:88%' }), el('div', { style:'width:55%' }))); return box; }
+  function fill(node, ...children){ node.textContent = ''; for (const c of children.flat()) if (c) node.appendChild(c); }
+
+  // ---------- 统计 ----------
+  async function loadStats(){
+    try {
+      const data = await getJson('/api/stats');
+      const s = data.stats; state.stats = s; state.tags = data.tags || []; state.group = data.group || null;
+      const box = $('stats'); box.textContent = '';
+      const add = (n, label, title) => box.appendChild(el('span', { class:'stat', title }, el('b', { text:String(n || 0) }), label));
+      add(s.total, '条梗'); add(s.active, '已收录', STATUS.active.tip); add(s.review, '待审核', STATUS.review.tip); add(s.stale, '已冷却', STATUS.stale.tip);
+      add(s.protected, '人工维护', '你改过或锁定的梗，自动更新不会覆盖'); add(s.trash, '在回收站'); add(s.tags, '个标签');
+      if (data.importer && data.importer.done && data.importer.stats) {
+        const st = data.importer.stats;
+        box.appendChild(el('span', { class:'stat note', text:'上次导入：合并 ' + (st.merged || 0) + ' 条，' + (st.addedReview || 0) + ' 条待审核' }));
+      }
+      $('reviewN').textContent = String(s.review || 0); $('trashN').textContent = String(s.trash || 0);
+      $('groupN').textContent = String(data.group ? (data.group.promoted || 0) + (data.group.near || 0) : 0);
+      const sel = $('tag'), cur = state.tag; sel.textContent = ''; sel.appendChild(el('option', { value:'', text:'全部标签' }));
+      for (const t of state.tags) sel.appendChild(el('option', { value:t.tag, text:t.tag + '（' + t.count + '）' }));
+      sel.value = cur;
+      if (!state.selected) renderOverview();
+    } catch (e) {
+      fill($('stats'), el('span', { class:'stat note', text:'统计暂时读不到：' + e.message }));
+      if (!state.selected) fill($('detail'), errorState(e.message, () => loadStats()));
+    }
+  }
+
+  // ---------- 右侧未选中时：概览 ----------
+  function renderOverview(){
+    const d = $('detail'), s = state.stats;
+    if (!s) { fill(d, skeleton(3)); return; }
+    const kpi = (n, label, cls) => el('div', { class:'kpi' + (cls ? ' ' + cls : '') }, el('div', { class:'n', text:String(n || 0) }), el('div', { class:'l', text:label }));
+    const topTags = state.tags.slice(0, 12);
+    fill(d, el('div', { class:'overview' },
+      el('h2', { text: s.total ? '点一条梗看详情' : '梗库还是空的' }),
+      el('p', { class:'hint', text: s.total
+        ? (narrow.matches ? '在上面的列表里点任意一条梗，这里会显示它的释义、出处、用法和来源。' : '在左边的列表里点任意一条梗，这里会显示它的释义、出处、用法和来源。')
+        : '机器人会从群聊和公开词库里慢慢收集新梗；你也可以私聊机器人，让它记下一条梗。' }),
+      el('div', { class:'grid4' }, kpi(s.total, '全部梗'), kpi(s.active, '已收录'), kpi(s.review, '待审核', s.review ? 'warn' : ''), kpi(s.stale, '已冷却')),
+      s.review ? el('div', { class:'notice warn' }, el('b', { text:'有 ' + s.review + ' 条新梗等你审核。' }), ' 审核通过前，机器人不会用它们回答。 ',
+        el('button', { class:'btn link', text:'去审核 →', onclick: () => switchTab('review') })) : null,
+      topTags.length ? el('div', { class:'field' }, el('h3', { text:'常见标签（点一下筛选）' }),
+        el('div', { class:'chips' }, topTags.map((t) => el('button', { class:'chip', text:t.tag + ' · ' + t.count, onclick: () => filterByTag(t.tag) })))) : null
+    ));
+  }
+  function filterByTag(tag){
+    state.tag = tag; $('tag').value = tag;
+    if (state.tab !== 'all') switchTab('all'); else search(true);
+    if (narrow.matches) $('listPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+  function searchFor(q){
+    state.q = q; $('q').value = q; state.status = ''; $('status').value = ''; state.tag = ''; $('tag').value = '';
+    if (state.tab !== 'all') switchTab('all'); else search(true);
+  }
+
+  // ---------- 列表 ----------
+  async function search(resetOffset){
+    if (resetOffset) state.offset = 0;
+    const list = $('list');
+    fill(list, skeleton(5)); $('pageInfo').textContent = '';
+    const p = new URLSearchParams({ q: state.q, status: state.status, tag: state.tag, offset:String(state.offset), limit:String(state.limit) });
+    try {
+      const data = await getJson('/api/search?' + p.toString());
+      state.total = data.total;
+      list.textContent = '';
+      if (!data.items.length) {
+        const filtered = state.q || state.status || state.tag;
+        list.appendChild(filtered
+          ? emptyState({ icon:'?', title: state.q ? '没找到「' + state.q + '」' : '这个筛选下没有梗', text:'换个关键词试试，或者清掉筛选看看全部。', buttons:[el('button', { class:'btn', text:'清除筛选', onclick: () => searchFor('') })] })
+          : emptyState({ title:'梗库还是空的', text:'机器人会从群聊和公开词库里慢慢收集；也可以私聊机器人让它记下一条梗。' }));
+      }
+      for (const it of data.items) {
+        const { src, other } = splitTags(it.tags);
+        const btn = el('button', { class:'item' + (state.selected === it.path ? ' active' : ''), onclick: () => openEntry(it.path, btn) },
+          el('div', { class:'t' }, el('span', { class:'name', text: it.title || '（无标题）' }), badge(it.status), it.review_target ? el('span', { class:'badge b-warn', text:'疑似重复' }) : null),
+          el('div', { class:'s', text: realSummary(it.summary) || (it.status === 'review' ? '还没写释义，审核时可以补上' : '还没有释义') }),
+          el('div', { class:'m' }, heat(it.heat), src.length ? el('span', { class:'src', text:'来源：' + src.join('、') }) : null,
+            el('span', { text:'更新于 ' + (it.updated || '—') }), other.slice(0, 3).map(tagChip))
+        );
+        list.appendChild(btn);
+      }
+      const pages = Math.max(1, Math.ceil(data.total / state.limit));
+      const page = Math.floor(state.offset / state.limit) + 1;
+      $('pageInfo').textContent = data.total ? ('第 ' + page + ' / ' + pages + ' 页 · 共 ' + data.total + ' 条') : '';
+      $('prev').disabled = state.offset <= 0; $('next').disabled = state.offset + state.limit >= data.total;
+    } catch (e) {
+      fill(list, errorState(e.message, () => search(false)));
+      $('prev').disabled = true; $('next').disabled = true;
+    }
+  }
+
+  // ---------- 待审核 ----------
+  async function refreshReview(){
+    const body = $('reviewBody');
+    fill(body, skeleton(3));
+    try {
+      const data = await getJson('/api/review');
+      body.textContent = '';
+      const entries = data.entries || [], conflicts = data.conflicts || [];
+      body.appendChild(el('div', { class:'section-title', text:'等你审核的新梗（' + entries.length + '）' }));
+      body.appendChild(el('div', { class:'section-desc', text:'确认无误点「确认收录」，重复的可以合并，没用的删掉（删掉的能在回收站找回）。' }));
+      if (!entries.length) body.appendChild(emptyState({ icon:'✓', title:'都审完了', text:'新收集到的梗会出现在这里。' }));
+      for (const r of entries) {
+        body.appendChild(el('div', { class:'card' },
+          el('h4', null, el('span', { text:r.title || '（无标题）' }), badge('review')),
+          el('div', { class:'hint', text: humanReason(r.review_reason) || '新收集到的梗' }),
+          r.review_target ? el('div', { class:'hint', text:'可能和「' + r.review_target + '」是同一个梗' }) : null,
+          realSummary(r.summary) ? el('div', { class:'inc', text:r.summary }) : null,
+          el('div', { class:'actions' }, el('button', { class:'btn primary', onclick: () => openEntry(r.path, null, true), text:'查看并审核' }))
+        ));
+      }
+      body.appendChild(el('div', { class:'section-title', text:'被拦下的自动更新（' + conflicts.length + '）' }));
+      body.appendChild(el('div', { class:'section-desc', text:'这些梗你改过或锁定过，自动更新没有覆盖它们。下面是新收集到的说法，仅供参考。' }));
+      if (!conflicts.length) body.appendChild(el('div', { class:'hint', style:'padding:0 2px 6px', text:'暂时没有。' }));
+      for (const c of conflicts) {
+        const inc = c.incoming || {};
+        body.appendChild(el('div', { class:'card' },
+          el('h4', null, el('span', { text:c.title || '（无标题）' }), c.read ? el('span', { class:'badge b-mute', text:'已忽略' }) : el('span', { class:'badge b-warn', text:'待处理' })),
+          el('div', { class:'hint', text: fmtTime(c.at) }),
+          el('div', { class:'inc', text: inc.summary || '（新版本没有释义）' }),
+          el('div', { class:'actions' },
+            el('button', { class:'btn', text:'查看当前内容', onclick: () => openEntry(c.path, null, true) }),
+            c.read ? null : el('button', { class:'btn', text:'忽略', onclick: async () => { const r = await post('/api/review/dismiss', { id:c.id }); if (r.ok) { toast('已忽略，不会改动这条梗'); refreshReview(); loadStats(); } else toast(r.message || '操作失败', true); } })
+          )
+        ));
+      }
+    } catch (e) { fill(body, errorState(e.message, refreshReview)); }
+  }
+
+  // ---------- 回收站 ----------
+  async function refreshTrash(){
+    const body = $('trashBody');
+    fill(body, skeleton(3));
+    try {
+      const data = await getJson('/api/trash');
+      body.textContent = '';
+      if (!data.items.length) { body.appendChild(emptyState({ title:'回收站是空的', text:'删掉的梗会先放在这里，随时可以恢复。' })); return; }
+      body.appendChild(el('div', { class:'section-desc', text:'恢复后的梗会被锁定，自动更新不会再改它。' }));
+      for (const it of [...data.items].reverse()) {
+        body.appendChild(el('div', { class:'card trashitem' },
+          el('div', null, el('div', { class:'t', text:it.title || '（无标题）' }), el('div', { class:'hint', text: fmtTime(it.at) + ' · ' + (TRASH_REASON[it.reason] || it.reason || '已删除') })),
+          el('button', { class:'btn ok', text:'恢复', onclick: async () => {
+            if (!confirm('恢复「' + (it.title || '') + '」？\n会放回原来的位置，并锁定防止自动更新覆盖。')) return;
+            const r = await post('/api/trash/restore', { id:it.id });
+            if (r.ok) { toast('已恢复「' + (it.title || '') + '」'); refreshTrash(); loadStats(); } else toast(r.message || '恢复失败', true);
+          } })
+        ));
+      }
+    } catch (e) { fill(body, errorState(e.message, refreshTrash)); }
+  }
+
+  // ---------- 详情 ----------
+  function field(title, value, cls){
+    return el('div', { class:'field' }, el('h3', { text:title }), el('div', { class:'v' + (cls ? ' ' + cls : '') + (value ? '' : ' emptyv'), text: value || '还没有填写' }));
+  }
+  function backButton(){ return el('button', { class:'btn link back', text:'← 返回列表', onclick: () => $('listPanel').scrollIntoView({ behavior:'smooth', block:'start' }) }); }
+
+  async function openEntry(path, btn, fromReview){
+    const d = $('detail');
+    fill(d, skeleton(4));
+    if (narrow.matches) $('detailPanel').scrollIntoView({ behavior:'smooth', block:'start' });
+    try {
+      const data = await getJson('/api/entry?path=' + encodeURIComponent(path));
+      const r = data.entry; state.selected = path;
+      if (btn) { document.querySelectorAll('.item.active').forEach((x) => x.classList.remove('active')); btn.classList.add('active'); }
+      d.textContent = '';
+      d.appendChild(backButton());
+      d.appendChild(el('h2', { text:r.title || '（无标题）' }));
+      d.appendChild(el('div', { class:'meta' }, badge(r.status), heat(r.heat, true),
+        el('span', { text:'更新于 ' + (r.updated || '—') }), el('span', { text:'首次收录 ' + (r.first_seen || '—') }),
+        r.locked ? el('span', { class:'badge b-info', title:'自动更新不会覆盖这条梗', text:'已锁定' }) : null,
+        r.human ? el('span', { class:'badge b-info', title:'你改过这条梗，自动更新不会覆盖正文', text:'人工修改过' }) : null));
+      const { src, other } = splitTags(r.tags);
+      if (other.length || src.length) d.appendChild(el('div', { class:'chips' }, other.map(tagChip), src.map((t) => el('span', { class:'chip', title:'收集渠道', text:'来源：' + t }))));
+      if (r.status === 'review') {
+        d.appendChild(el('div', { class:'notice warn' }, el('b', { text:'等你审核：' }), el('span', { text: humanReason(r.review_reason) || '新收集到的梗' }),
+          r.review_target ? el('div', { text:'可能和「' + r.review_target + '」是同一个梗。' }) : null));
+      }
+      d.appendChild(field('释义', realSummary(r.summary), 'lead'));
+      if ((r.aliases || []).length) d.appendChild(field('也叫', r.aliases.join('、')));
+      d.appendChild(field('出处', r.origin)); d.appendChild(field('用法', r.usage));
+      if ((r.examples || []).length) d.appendChild(field('例句', r.examples.map((e) => '· ' + e).join('\n')));
+      if ((r.related || []).length) d.appendChild(el('div', { class:'field' }, el('h3', { text:'相关的梗' }),
+        el('div', { class:'chips' }, r.related.map((t) => el('button', { class:'chip', title:'搜索这条梗', text:t, onclick: () => searchFor(t) })))));
+      if ((r.keywords || []).length) d.appendChild(field('搜索关键词', r.keywords.join('、')));
+      const srcBox = el('div', { class:'field' }, el('h3', { text:'来源与授权' }));
+      if (!(r.sources || []).length) srcBox.appendChild(el('div', { class:'v emptyv', text:'没有记录来源' }));
+      else {
+        const ul = el('ul', { class:'sources' });
+        for (const s of r.sources) {
+          const isUrl = s.url && /^https?:\/\//i.test(s.url);
+          ul.appendChild(el('li', null,
+            isUrl ? el('a', { href:s.url, target:'_blank', rel:'noreferrer noopener', text:sourceName(s) }) : el('span', { text:sourceName(s) }),
+            s.license ? el('div', { class:'lic', text:'授权：' + s.license }) : null,
+            s.fetched_at ? el('div', { class:'lic', text:'收集于 ' + fmtTime(s.fetched_at) }) : null
+          ));
+        }
+        srcBox.appendChild(ul);
+      }
+      d.appendChild(srcBox);
+      const actions = el('div', { class:'actions' });
+      if (r.status === 'review') {
+        const done = async (res, okMsg, next) => { toast(res.ok ? okMsg : (res.message || '操作失败'), !res.ok); if (res.ok) { await afterWrite(); next(); } };
+        if (r.review_target) actions.appendChild(el('button', { class:'btn primary', text:'合并到「' + r.review_target + '」', onclick: async () => {
+          if (!confirm('把「' + r.title + '」合并进「' + r.review_target + '」？\n这条会移进回收站，它的名字会变成目标梗的别名。')) return;
+          const res = await post('/api/review/merge', { path:r.path, target:r.review_target });
+          await done(res, '已合并进「' + r.review_target + '」', () => res.target ? openEntry(res.target) : clearDetail());
+        } }));
+        actions.appendChild(el('button', { class:'btn ok', text:'确认收录', onclick: async () => {
+          const res = await post('/api/review/keep', { path:r.path });
+          await done(res, '已收录「' + r.title + '」', () => openEntry(r.path));
+        } }));
+        const targetInput = el('input', { type:'text', placeholder:'或合并到其他梗…', 'aria-label':'合并到哪条梗' });
+        actions.appendChild(targetInput);
+        actions.appendChild(el('button', { class:'btn', text:'合并', onclick: async () => {
+          const target = targetInput.value.trim(); if (!target) { toast('先填要合并到哪条梗', true); targetInput.focus(); return; }
+          if (!confirm('把「' + r.title + '」合并进「' + target + '」？')) return;
+          const res = await post('/api/review/merge', { path:r.path, target });
+          await done(res, '已合并进「' + target + '」', () => res.target ? openEntry(res.target) : clearDetail());
+        } }));
+        actions.appendChild(el('button', { class:'btn danger', text:'删除', title:'移进回收站，可以恢复', onclick: async () => {
+          if (!confirm('把「' + r.title + '」移进回收站？之后可以恢复。')) return;
+          const res = await post('/api/review/delete', { path:r.path });
+          await done(res, '已移进回收站', clearDetail);
+        } }));
+      } else {
+        actions.appendChild(el('div', { class:'hint', text:'想改这条梗：私聊机器人告诉它怎么改，或者直接编辑梗库文件夹里的同名文档，保存后这里会自动更新。' }));
+      }
+      d.appendChild(actions);
+      if (fromReview) { /* 留在审核页，不切换 */ }
+    } catch (e) {
+      fill(d, backButton(), errorState('这条梗打不开：' + e.message, () => openEntry(path, btn, fromReview)));
+    }
+  }
+  function clearDetail(){ state.selected = null; document.querySelectorAll('.item.active').forEach((x) => x.classList.remove('active')); renderOverview(); }
+
+  // ---------- 群聊生词 ----------
+  async function refreshGroup(){
+    const body = $('groupBody');
+    fill(body, skeleton(3));
+    try {
+      const data = await getJson('/api/group-terms');
+      body.textContent = '';
+      const items = data.terms || [];
+      const stats = data.stats || { tracked: 0, promoted: 0 };
+      const minN = stats.minOccurrences || 5, minG = stats.minGroups || 2;
+      body.appendChild(el('div', { class:'section-title', text:'群里反复出现的新词（送审 ' + (stats.promoted || 0) + ' 个，快到门槛 ' + (stats.near || 0) + ' 个）' }));
+      body.appendChild(el('div', { class:'section-desc', text:'一个词在 ' + minG + ' 个以上的群里一共出现 ' + minN + ' 次，就会自动送去「待审核」；AI 看过觉得只是普通词的，会直接丢进回收站。这里只列送审过的和出现 3 次以上的，偶尔出现一两次的词不显示。只记词和次数，不保存聊天原文。' }));
+      if (!items.length) body.appendChild(emptyState({ title:'还没统计到新词', text:'群里聊起来之后，反复出现的词会出现在这里。' }));
+      for (const it of items) {
+        body.appendChild(el('div', { class:'card termrow' },
+          el('div', null,
+            el('h4', null, el('span', { text:it.term }), it.rejected ? el('span', { class:'badge b-mute', text:'普通词，已丢弃' }) : it.promoted ? el('span', { class:'badge b-warn', text:'已送审' }) : el('span', { class:'badge b-mute', text:'观察中' })),
+            el('div', { class:'hint', text: '出现 ' + it.count + ' 次 · ' + it.groups + ' 个群 · 最近 ' + (fmtTime(it.lastSeen) || '—') })),
+          el('div', null,
+            it.rejected ? null : it.promoted
+              ? el('button', { class:'btn link', text:'去待审核看看 →', onclick: () => switchTab('review') })
+              : el('button', { class:'btn', title:'转成梗条目，放进待审核', text:'转为梗条目', onclick: async () => {
+                  if (!confirm('把「' + it.term + '」转成梗条目，放进待审核？')) return;
+                  const res = await post('/api/group-terms/promote', { term: it.term });
+                  toast(res.message || (res.ok ? '已放进待审核' : '操作失败'), !res.ok);
+                  await afterWrite();
+                } })
+          )
+        ));
+      }
+    } catch (e) { fill(body, errorState(e.message, refreshGroup)); }
+  }
+
+  async function afterWrite(){
+    await loadStats();
+    if (state.tab === 'all') await search(false);
+    if (state.tab === 'review') await refreshReview();
+    if (state.tab === 'group') await refreshGroup();
+    if (state.tab === 'trash') await refreshTrash();
+  }
+
+  function switchTab(tab){
+    state.tab = tab;
+    document.querySelectorAll('.tab').forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    $('allPane').classList.toggle('hidden', tab !== 'all');
+    $('reviewPane').classList.toggle('hidden', tab !== 'review');
+    $('groupPane').classList.toggle('hidden', tab !== 'group');
+    $('trashPane').classList.toggle('hidden', tab !== 'trash');
+    if (tab === 'all') search(false);
+    else if (tab === 'review') refreshReview();
+    else if (tab === 'group') refreshGroup();
+    else refreshTrash();
+  }
+
+  for (const t of $('tabs').querySelectorAll('.tab')) t.addEventListener('click', () => switchTab(t.dataset.tab));
+  $('doSearch').addEventListener('click', () => { state.q = $('q').value.trim(); state.status = $('status').value; state.tag = $('tag').value; search(true); });
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.q = $('q').value.trim(); search(true); } });
+  $('status').addEventListener('change', () => { state.status = $('status').value; search(true); });
+  $('tag').addEventListener('change', () => { state.tag = $('tag').value; search(true); });
+  $('prev').addEventListener('click', () => { if (state.offset > 0) { state.offset = Math.max(0, state.offset - state.limit); search(false); } });
+  $('next').addEventListener('click', () => { if (state.offset + state.limit < state.total) { state.offset += state.limit; search(false); } });
+  narrow.addEventListener('change', () => { if (!state.selected) renderOverview(); });
+
+  renderOverview();
+  loadStats();
+  search(true);
+})();
+</script>
+</body>
+</html>
