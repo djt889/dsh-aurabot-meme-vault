@@ -71,7 +71,7 @@
 
 ## 来源与许可
 
-- 本模块代码按 MIT 许可发布，见 [`LICENSE`](LICENSE)。发布者：**djt889**（[GitHub](https://github.com/djt889)）。包名沿用 `@dafeiyu/meme-vault`。
+- 本模块代码按 MIT 许可发布，见 [`LICENSE`](LICENSE)。发布者：**djt889**（[GitHub](https://github.com/djt889)）。包名 `@djt889/meme-vault`。
 - 拼音打分表和检索思路参考了 AuraBot 官方 `@aurabot-plugin/meme-wiki`（MIT，Copyright (c) 2026 Aurabot contributors）。详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
 - **chinese-meme-dict**（[re-skylar/chinese-meme-dict](https://github.com/re-skylar/chinese-meme-dict)）：CC BY 4.0。署名：`chinese-meme-dict — 作者：sky（出力）、楠（出token）— CC BY 4.0`。导入的每条都会带这个来源。释义是词库自带的，没有逐条人工核对。
 - **萌娘百科**（CC BY-NC-SA）、**维基词典**（CC BY-SA 4.0）：只在查询时引用，结果附来源链接和许可，不写进梗库。

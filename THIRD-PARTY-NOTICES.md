@@ -1,6 +1,6 @@
 # 第三方声明与数据来源
 
-梗百科（`@dafeiyu/meme-vault`）本体以 MIT License 发布（见 `LICENSE`）。本文件列出与它相关的外部代码、SDK 与数据来源。
+梗百科（`@djt889/meme-vault`）本体以 MIT License 发布（见 `LICENSE`）。本文件列出与它相关的外部代码、SDK 与数据来源。
 
 ## 1. 代码
 

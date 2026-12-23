@@ -1,4 +1,4 @@
-// AuraBot 第三方模块入口：梗百科（@dafeiyu/meme-vault）。
+// AuraBot 第三方模块入口：梗百科（@djt889/meme-vault）。
 // 仅本文件 import 'aurabot'。其余 lib/* 均为纯 Node 标准库，可独立测试。
 import path from 'node:path'
 import fs from 'node:fs'
