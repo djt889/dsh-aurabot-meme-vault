@@ -4,7 +4,7 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Schema } from 'aurabot'
-import { DEFAULTS, resolveConfig } from './lib/config.mjs'
+import { DEFAULTS, resolveConfig, collectLevelNote, aiLevelNote, levelChoices } from './lib/config.mjs'
 import { Brain } from './lib/brain.mjs'
 import { Collector } from './lib/collector.mjs'
 import { createPlatformRegistry } from './lib/platform.mjs'
@@ -15,15 +15,26 @@ import { VERSION } from './lib/version.mjs'
 export const name = '梗百科（MemeVault）'
 export const version = VERSION
 export const description = '本地 Markdown 梗库：自动参考注入、默认开启的 cnmeme 增量同步（每 6 小时）与多源采集（B站/贴吧/百度热搜/抖音热榜/chinese-meme-dict 词库，萌娘百科与维基词典仅查询引用）、群聊生词明文统计与一键转条目、相似/别名冲突审核、热度衰减、vault 热加载与本机浏览面板。'
-export const usage = '梗百科帮大肥鱼听懂网络热梗。所有梗存成一个个文本文件，你可以直接打开改。\n\n• 查梗：大肥鱼需要时会自己去梗库查；聊天里提到已收录的梗，会悄悄给它附上解释。梗库里没有的，会去萌娘百科、维基词典查一下，只拿来回答这一次。\n• 改梗：主人私聊时直接说「加一条梗」「改一下某个梗的解释」「删掉某个梗」「把刚删的恢复」就行，别人用不了。\n• 收新梗：会定时从 cnmeme、B 站热门、B 站搜索联想、贴吧热榜、百度热搜、抖音热榜、中文梗词库找新词。新词交给 AI 审：有把握的直接收进梗库，不是梗或拿不准的丢进回收站，在控制台「梗库浏览」的回收站里还能捞回来。\n• 群里的新词：本机只记词和出现次数，不存聊天原文。在 2 个以上的群里一共出现 5 次的词才会送审。\n• 访问外部网站都有每天次数上限，两次访问至少隔 1.5 秒；被网站拦了就自动停 24 小时。设置里只留了几个常用项，其余自动按档位调。'
+export const usage = '梗百科帮大肥鱼听懂网络热梗。所有梗存成一个个文本文件，你可以直接打开改。\n\n• 查梗：大肥鱼需要时会自己去梗库查；聊天里提到已收录的梗，会悄悄给它附上解释。梗库里没有的，会去萌娘百科、维基词典查一下，只拿来回答这一次。\n• 改梗：主人私聊时直接说「加一条梗」「改一下某个梗的解释」「删掉某个梗」「把刚删的恢复」就行，别人用不了。\n• 收新梗：会定时从 cnmeme、B 站热门、B 站搜索联想、贴吧热榜、百度热搜、抖音热榜、中文梗词库找新词。新词交给 AI 审：有把握的直接收进梗库，不是梗或拿不准的丢进回收站，在控制台「梗库浏览」的回收站里还能捞回来。\n• 群里的新词：本机只记词和出现次数，不存聊天原文。默认在 2 个以上的群里一共出现 5 次的词才会送审（设置「审核门槛」页可改）。\n• 访问外部网站都有每天次数上限，两次访问至少隔 1.5 秒；被网站拦了就自动停 24 小时。设置分成几页：常用、聊天里怎么用梗、从哪收新梗、审核门槛、存放位置；多久访问一次、每天几次由档位统一管。'
 
 const text = (label, def = '', desc = '') => { const s = Schema.string().default(def).title(label); return desc ? s.description(desc) : s }
 const flag = (label, def = false, desc = '') => { const s = Schema.boolean().default(def).title(label); return desc ? s.description(desc) : s }
 const num = (label, def, min, max, step = 1, desc = '') => { const s = Schema.number().default(def).min(min).max(max).step(step).title(label); return desc ? s.description(desc) : s }
 const GAP = '单位是毫秒，1000 = 1 秒。最少 1.5 秒，太快容易被网站拦。'
 
-// 2026-12-22 设置精简：只露 6 项，其余细项藏起来（值保留，由档位换算，见 lib/config.mjs）。
-const VISIBLE = new Set(['autoInject', 'collectLevel', 'aiLevel', 'groupTermsEnabled', 'onlineLookup', 'scraperDir'])
+/**
+ * 设置页分组（宿主按 configSections 画成顶部页签，同鱼游记）。只列出来的键在设置页可见，
+ * 其余键藏起来（值保留；间隔/上限/额度由档位换算，见 lib/config.mjs expandLevels）。
+ * 2026-12-23 主人：12-22 精简过头，把常用细项按组放回来。
+ */
+export const configSections = [
+  { title: '常用', tab: true, hint: '最常调的几项。档位的具体数字写在每项说明里。', fields: ['autoInject', 'collectLevel', 'aiLevel', 'onlineLookup', 'groupTermsEnabled'] },
+  { title: '聊天里怎么用梗', tab: true, hint: '大肥鱼聊天时看到的梗解释：附几个、每个多长、要不要自己去查。', fields: ['injectMax', 'injectMaxChars', 'toolHint', 'lookupLimit'] },
+  { title: '从哪收新梗', tab: true, hint: '每个来源单独开关。多久看一次、每天最多几次由「常用」里的「收新梗勤快程度」统一管；档位选「不收」时这里全部不生效。', fields: ['cnmemeEnabled', 'biliHotEnabled', 'biliSuggestEnabled', 'tiebaHotEnabled', 'platformSources', 'gengbaikeEnabled', 'geng8Enabled', 'scraperDir'] },
+  { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
+  { title: '存放位置', tab: true, hint: '一般留空用默认位置。', fields: ['vaultPath', 'v1DbPath', 'officialJsonPath'] },
+]
+const VISIBLE = new Set(configSections.flatMap((s) => s.fields))
 const pick = (label, def, choices, desc) => {
   const s = typeof Schema.union === 'function' && typeof Schema.const === 'function'
     ? Schema.union(choices.map(([v, l]) => Schema.const(v).description(l))).default(def).title(label)
@@ -33,28 +44,27 @@ const pick = (label, def, choices, desc) => {
 const hideRest = (shape) => Object.fromEntries(Object.entries(shape).map(([k, s]) => [k, VISIBLE.has(k) || typeof s.hidden !== 'function' ? s : s.hidden()]))
 
 export const config = Schema.object(hideRest({
-  collectLevel: pick('收新梗勤快程度', DEFAULTS.collectLevel, [['off', '不收'], ['low', '少收'], ['normal', '正常'], ['high', '多收']],
-    '从 cnmeme、B 站、贴吧、百度、抖音热榜、梗百科网站这些地方找新梗。越勤快访问次数越多；被网站拦了会自动停 24 小时。'),
-  aiLevel: pick('AI 审新梗', DEFAULTS.aiLevel, [['off', '不审（新词一直等着）'], ['save', '省着用'], ['normal', '正常'], ['fast', '快一点']],
-    'AI 给新词写解释，并自己决定留不留：有把握的直接收进梗库，不是梗或拿不准的丢进回收站（面板里还能恢复）。只发词本身，不发聊天原文。'),
+  collectLevel: pick('收新梗勤快程度', DEFAULTS.collectLevel, levelChoices('collectLevel'), collectLevelNote()),
+  aiLevel: pick('AI 审新梗', DEFAULTS.aiLevel, levelChoices('aiLevel'),
+    'AI 给新词写解释，并自己决定留不留：够把握的直接收进梗库，不是梗或拿不准的丢进回收站（面板里还能恢复）。' + aiLevelNote()),
   onlineLookup: flag('梗库里查不到时去萌娘百科、维基词典查', DEFAULTS.onlineLookup, '查到的只拿来回答这一次，不存进梗库。'),
-  vaultPath: text('梗库文件夹放在哪', '', '一般留空，用默认位置。想用自己的笔记软件打开梗库时，可以改成你的文件夹。'),
+  vaultPath: text('梗库文件夹放在哪', '', '一般留空，用默认位置。想用自己的笔记软件打开梗库时，可以改成你的文件夹。改了要重启模块，旧文件夹里的梗不会自动搬过去。'),
   indexCache: flag('加快启动', DEFAULTS.indexCache, '把搜索用的目录存一份，下次启动不用重新整理。一般开着。'),
-  autoInject: flag('聊天里提到梗时，悄悄给大肥鱼附上解释', DEFAULTS.autoInject, '只给大肥鱼自己看，帮它听懂梗，不会发到群里。'),
-  injectMax: num('每条消息最多附几个梗', DEFAULTS.injectMax, 0, 10, 1, '0 = 不附。'),
-  injectMaxChars: num('每个梗的解释最多几个字', DEFAULTS.injectMaxChars, 40, 1000, 10),
-  toolHint: flag('提醒大肥鱼可以自己查梗', DEFAULTS.toolHint, '打开后，大肥鱼遇到不懂的词会主动去梗库查。'),
-  lookupLimit: num('查梗时一次最多给几条结果', DEFAULTS.lookupLimit, 1, 10),
+  autoInject: flag('聊天里提到梗时，悄悄给大肥鱼附上解释', DEFAULTS.autoInject, '只给大肥鱼自己看，帮它听懂梗，不会发到群里。附几个、每个多长在「聊天里怎么用梗」页调。'),
+  injectMax: num('每条消息最多附几个梗', DEFAULTS.injectMax, 0, 10, 1, '一条消息里提到好几个梗时，最多给大肥鱼附几个。0 = 不附（和关掉上面的开关一样）。附得多它懂得多，但每轮多花点字数。'),
+  injectMaxChars: num('附上的解释最多几个字', DEFAULTS.injectMaxChars, 40, 1000, 10, '这是「简略版」：聊天时自动附的解释超过这个字数就截断。想看全文，大肥鱼得自己去查（下面两项）。'),
+  toolHint: flag('提醒大肥鱼可以自己查梗', DEFAULTS.toolHint, '打开后，遇到不懂的词或简略解释不够用时，大肥鱼会主动去梗库查「详细版」（每条最多 1200 字，带别名和来源）。'),
+  lookupLimit: num('自己查梗时一次最多看几条', DEFAULTS.lookupLimit, 1, 10, 1, '大肥鱼主动查梗（详细版）时一次拿回几条结果。多了更全，但更占字数。'),
   officialJsonPath: text('官方梗百科数据文件在哪', '', '首次启动时导入一次。一般留空，会自动找。'),
   v1DbPath: text('旧版梗库文件在哪', DEFAULTS.v1DbPath, '首次启动时导入一次，只读不改。一般不用管。'),
 
-  cnmemeEnabled: flag('从 cnmeme.wiki 同步新梗', DEFAULTS.cnmemeEnabled, '只读它的公开数据。'),
+  cnmemeEnabled: flag('从 cnmeme.wiki 同步新梗', DEFAULTS.cnmemeEnabled, '只读它的公开数据，新梗直接收进梗库。来源最大的一个。'),
   cnmemeIntervalHours: num('cnmeme 每隔几小时同步一次', DEFAULTS.cnmemeIntervalHours, 1, 168),
   cnmemeDailyCap: num('cnmeme 每天最多访问几次', DEFAULTS.cnmemeDailyCap, 0, 2000, 1, '到了上限当天就停，第二天继续。'),
   cnmemeFullRefreshDays: num('cnmeme 每隔几天把全部梗重新对一遍', DEFAULTS.cnmemeFullRefreshDays, 1, 90),
   cnmemeRequestGapMs: num('cnmeme 两次访问至少隔多久', DEFAULTS.cnmemeRequestGapMs, 1500, 60000, 100, GAP),
 
-  biliHotEnabled: flag('从 B 站热门里找新梗', DEFAULTS.biliHotEnabled, '找到的词先放进「待审核」，你点头才算数。'),
+  biliHotEnabled: flag('从 B 站热门里找新梗', DEFAULTS.biliHotEnabled, '找到的新词先放进「待审核」，交给 AI 审。'),
   biliHotIntervalHours: num('B 站热门每隔几小时看一次', DEFAULTS.biliHotIntervalHours, 1, 168),
   biliHotDailyCap: num('B 站热门每天最多访问几次', DEFAULTS.biliHotDailyCap, 0, 50),
   biliHotRequestGapMs: num('B 站热门两次访问至少隔多久', DEFAULTS.biliHotRequestGapMs, 1500, 60000, 100, GAP),
@@ -65,7 +75,7 @@ export const config = Schema.object(hideRest({
   biliSuggestSeeds: text('拿哪些词去联想', DEFAULTS.biliSuggestSeeds, '用逗号隔开。留空 = 自动挑最近收录的 5 个梗。'),
   biliSuggestRequestGapMs: num('B 站联想两次访问至少隔多久', DEFAULTS.biliSuggestRequestGapMs, 1500, 60000, 100, GAP),
 
-  tiebaHotEnabled: flag('从贴吧热榜里找新梗', DEFAULTS.tiebaHotEnabled),
+  tiebaHotEnabled: flag('从贴吧热榜里找新梗', DEFAULTS.tiebaHotEnabled, '找到的新词先放进「待审核」，交给 AI 审。'),
   tiebaHotIntervalHours: num('贴吧热榜每隔几小时看一次', DEFAULTS.tiebaHotIntervalHours, 1, 168),
   tiebaHotDailyCap: num('贴吧热榜每天最多访问几次', DEFAULTS.tiebaHotDailyCap, 0, 50),
   tiebaHotRequestGapMs: num('贴吧热榜两次访问至少隔多久', DEFAULTS.tiebaHotRequestGapMs, 1500, 60000, 100, GAP),
@@ -75,8 +85,8 @@ export const config = Schema.object(hideRest({
   moegirlRequestGapMs: num('萌娘百科两次查询至少隔多久', DEFAULTS.moegirlRequestGapMs, 1500, 60000, 100, GAP),
 
   groupTermsEnabled: flag('留意群里反复出现的新词', DEFAULTS.groupTermsEnabled, '只在本机记「词 + 出现次数 + 出现在几个群」，不存聊天原文，不上传。达到下面两个门槛的词会送去「待审核」。'),
-  groupMinOccurrences: num('一个词一共出现几次才送审', DEFAULTS.groupMinOccurrences, 1, 100),
-  groupMinGroups: num('至少在几个群里出现过才送审', DEFAULTS.groupMinGroups, 1, 100, 1, '防止某一个群里的私人口头禅被当成梗。'),
+  groupMinOccurrences: num('群里的新词一共出现几次才送审', DEFAULTS.groupMinOccurrences, 1, 100, 1, '所有群加起来的次数。调小送审更多（AI 额度也花得快），调大只收真正流行的。'),
+  groupMinGroups: num('至少在几个群里出现过才送审', DEFAULTS.groupMinGroups, 1, 100, 1, '防止某一个群里的私人口头禅被当成梗。只有一个群就填 1。'),
 
   llmEnabled: flag('让 AI 给新词写解释', DEFAULTS.llmEnabled, '只把词本身发给 AI，不发聊天原文。AI 判断只是普通词的，直接丢进回收站；写好解释的还在「待审核」里等你确认。'),
   llmProvider: text('用哪家的 AI', '', '留空 = 跟大肥鱼平时用的一样。'),
@@ -84,7 +94,8 @@ export const config = Schema.object(hideRest({
   llmDailyTokenCap: num('AI 每天最多用多少字数额度', DEFAULTS.llmDailyTokenCap, 0, 10_000_000, 100, '按 token 算，大约 1 个汉字 1 到 2 个 token。用完当天就停。'),
   llmMaxTokensPerCall: num('AI 每次解释最多写多长', DEFAULTS.llmMaxTokensPerCall, 64, 4000, 10, '按 token 算。'),
   llmMaxTermsPerRun: num('AI 每轮最多解释几个词', DEFAULTS.llmMaxTermsPerRun, 1, 20, 1, '每 10 分钟一轮。'),
-  llmCatchupEnabled: flag('待审核堆积时自动加快审核', DEFAULTS.llmCatchupEnabled, '待审核超过下面的条数时，AI 临时多审、多给点额度，追上后自动恢复正常速度。'),
+  llmAcceptConfidence: num('AI 多有把握才收录', DEFAULTS.llmAcceptConfidence, 0.5, 0.95, 0.05, 'AI 给每个新词打 0 到 1 的把握分，够这个数才收进梗库，不够的丢回收站（面板里能捞回）。0.7 = 默认；调高收得少但更准，调低收得多但混进普通词。只来自热搜、热榜、群聊的词门槛自动再高 0.15（最高 0.95）。'),
+  llmCatchupEnabled: flag('待审核堆积时自动加快审核', DEFAULTS.llmCatchupEnabled, `待审核超过 ${DEFAULTS.llmCatchupBacklogThreshold} 条时，AI 临时把额度和每轮个数放大 ${DEFAULTS.llmCatchupMultiplier} 倍（每天最多 ${DEFAULTS.llmCatchupMaxDailyTokenCap / 10000} 万 token），追上后自动恢复。关掉就一直按档位的速度审。`),
   llmCatchupBacklogThreshold: num('待审核超过多少条才加速', DEFAULTS.llmCatchupBacklogThreshold, 1, 100000, 1),
   llmCatchupMultiplier: num('加速时额度和每轮条数放大几倍', DEFAULTS.llmCatchupMultiplier, 1, 20, 0.5),
   llmCatchupMaxDailyTokenCap: num('加速时每天最多用多少字数额度（硬顶）', DEFAULTS.llmCatchupMaxDailyTokenCap, 0, 10_000_000, 100, '就算堆积很多，每天也不会超过这个数。'),
@@ -99,7 +110,7 @@ export const config = Schema.object(hideRest({
   watchDebounceMs: num('你手动改梗库文件后，等多久再读', DEFAULTS.watchDebounceMs, 30, 10000, 10, '单位毫秒，1000 = 1 秒。一般不用改。'),
   reconcileMinutes: num('每隔几分钟检查一遍梗库文件', DEFAULTS.reconcileMinutes, 1, 1440, 1, '防止漏掉你手动改过的文件。'),
   userAgent: text('访问网站时报上的名字', DEFAULTS.userAgent, '一般不用改。'),
-  platformSources: text('还要从哪些热榜找新梗', DEFAULTS.platformSources, '用逗号隔开，可填：baiduHot（百度热搜）、douyinHot（抖音热榜）、memeDict（中文梗词库）。留空 = 都不用。'),
+  platformSources: text('还要从哪些热榜找新梗', DEFAULTS.platformSources, '用英文或中文逗号隔开，可填：baiduHot（百度热搜）、douyinHot（抖音热榜）、memeDict（GitHub 上的中文梗词库，直接收录）。删掉哪个就不看哪个，留空 = 都不看。热榜上的词先进「待审核」交给 AI。'),
   platformIntervalHours: num('这些热榜每隔几小时看一次', DEFAULTS.platformIntervalHours, 1, 168),
   platformDailyCap: num('每个热榜每天最多访问几次', DEFAULTS.platformDailyCap, 0, 1000),
   platformRequestGapMs: num('热榜两次访问至少隔多久', DEFAULTS.platformRequestGapMs, 1500, 60000, 100, GAP),
@@ -108,8 +119,8 @@ export const config = Schema.object(hideRest({
   wiktionaryDailyCap: num('维基词典每天最多查几次', DEFAULTS.wiktionaryDailyCap, 0, 200),
   wiktionaryRequestGapMs: num('维基词典两次查询至少隔多久', DEFAULTS.wiktionaryRequestGapMs, 1500, 60000, 100, GAP),
 
-  gengbaikeEnabled: flag('从「梗百科」网站收新梗', DEFAULTS.gengbaikeEnabled, '要先在下面填「采集脚本放在哪」才会工作。新梗直接收进梗库；已有的梗只补别名和来源，你改过或锁定的不动。每 12 小时一轮，每天最多 40 条。'),
-  geng8Enabled: flag('从「梗8」网站收新梗', DEFAULTS.geng8Enabled, '要先在下面填「采集脚本放在哪」才会工作。按网站的更新列表找新梗，直接收进梗库。每 12 小时一轮，每天最多 40 条。'),
+  gengbaikeEnabled: flag('从「梗百科」网站收新梗', DEFAULTS.gengbaikeEnabled, '要先在下面填「采集脚本放在哪」才会工作。新梗直接收进梗库；已有的梗只补别名和来源，你改过或锁定的不动。正常档每 12 小时一轮、每天最多 40 条（少收减半，多收翻倍）。'),
+  geng8Enabled: flag('从「梗8」网站收新梗', DEFAULTS.geng8Enabled, '要先在下面填「采集脚本放在哪」才会工作。按网站的更新列表找新梗，直接收进梗库。正常档每 12 小时一轮、每天最多 40 条（少收减半，多收翻倍）。'),
   pythonPath: text('Python 程序在哪', DEFAULTS.pythonPath, '留空 = 用采集脚本文件夹里自带的 Python。'),
   scraperDir: text('采集脚本放在哪', DEFAULTS.scraperDir, '填 meme-scrapers-v1 文件夹的位置。留空 = 不从梗百科、梗8 网站收梗。'),
 }))
@@ -294,4 +305,4 @@ export function apply(ctx, rawConfig = {}) {
   return { brain, collector, dispose, platform }
 }
 
-export default { name, version, description, usage, config, apply, TOOL_NAMES }
+export default { name, version, description, usage, config, configSections, apply, TOOL_NAMES }

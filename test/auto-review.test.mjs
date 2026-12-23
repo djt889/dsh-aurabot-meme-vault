@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { setup } from './helpers.mjs'
 import { enrichPending, buildEnrichPrompt, AUTO_ACCEPT } from '../lib/enrich.mjs'
-import { resolveConfig, DEFAULTS } from '../lib/config.mjs'
+import { resolveConfig, DEFAULTS, collectPlan, aiPlan } from '../lib/config.mjs'
 
 const reply = (o) => JSON.stringify({ definition: '释义', origin: '', usage: '', examples: [], aliases: [], tags: [], ...o })
 
@@ -82,4 +82,44 @@ test('档位：收新梗 / AI 审核 / 在线查梗展开成细项；没设档�
   assert.equal(raw.cnmeme.enabled, false)
   assert.equal(raw.llm.enabled, false)
   assert.equal(raw.llm.maxTermsPerRun, 3)
+})
+
+test('档位不会把露出来的来源开关重新打开；用户关掉的来源在任何档位都保持关', () => {
+  const r = resolveConfig({ collectLevel: 'high', biliHotEnabled: false, geng8Enabled: false, cnmemeEnabled: true })
+  assert.equal(r.biliHot.enabled, false)
+  assert.equal(r.siteScrapers.geng8.enabled, false)
+  assert.equal(r.cnmeme.enabled, true)
+  assert.equal(r.biliHot.intervalHours, 12, '间隔仍由档位决定')
+  // 不收：开关开着也停
+  assert.equal(resolveConfig({ collectLevel: 'off', cnmemeEnabled: true }).cnmeme.enabled, false)
+  // 档位覆盖藏起来的间隔/上限：存档里的旧值不生效
+  assert.equal(resolveConfig({ collectLevel: 'normal', cnmemeIntervalHours: 99, cnmemeDailyCap: 1 }).cnmeme.dailyCap, DEFAULTS.cnmemeDailyCap)
+  // 线上现存配置（全部默认值 + normal/normal）展开后与改动前一致
+  const live = resolveConfig({ ...DEFAULTS, llmDailyTokenCap: 30000, llmMaxTermsPerRun: 2 })
+  for (const k of ['cnmeme', 'biliHot', 'biliSuggest', 'tiebaHot']) assert.equal(live[k].enabled, true, k)
+  assert.equal(live.siteScrapers.gengbaike.enabled, true); assert.equal(live.llm.dailyTokenCap, 100000); assert.equal(live.llm.maxTermsPerRun, 4)
+  assert.equal(live.llm.acceptConfidence, AUTO_ACCEPT)
+})
+
+test('档位说明的数字：收新梗每日总访问、AI 每天能审几个', () => {
+  assert.equal(collectPlan('off'), null)
+  assert.equal(collectPlan('normal').total, 300 + 8 + 30 + 6 + 20 * 3 + 40 * 2)
+  assert.equal(collectPlan('low').total * 2, collectPlan('normal').total)
+  assert.deepEqual([aiPlan('save').perDay, aiPlan('normal').perDay, aiPlan('fast').perDay], [30, 100, 300])
+  assert.equal(aiPlan('normal').perRun, 4)
+})
+
+test('AI 收录门槛可调：调高后原本能收的词进回收站；线索词门槛再高 0.15', () => {
+  assert.equal(resolveConfig({ llmAcceptConfidence: 5 }).llm.acceptConfidence, 0.95)
+  assert.equal(resolveConfig({ llmAcceptConfidence: 0 }).llm.acceptConfidence, 0.5)
+  const env = setup({ raw: { llmEnabled: true, llmAcceptConfidence: 0.9 } })
+  try {
+    const b = env.brain
+    b.addCandidate({ title: '门槛测试词', reason: '测试' })
+    const rec = b.vault.locate('门槛测试词')
+    assert.ok(b.applyEnrichment(rec.path, { isSlang: true, confidence: 0.85, definition: '释义' }).rejected, '0.85 < 0.9 应拒')
+    b.addCandidate({ title: '门槛测试词二', reason: '测试' })
+    const rec2 = b.vault.locate('门槛测试词二')
+    assert.ok(b.applyEnrichment(rec2.path, { isSlang: true, confidence: 0.92, definition: '释义' }).accepted)
+  } finally { env.cleanup() }
 })

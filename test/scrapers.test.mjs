@@ -79,7 +79,7 @@ function readScraperState(env, site) {
 }
 
 test('站点配置：DEFAULTS 56 键 + scrape 路径解析 + JSONL 解析', () => {
-  assert.equal(Object.keys(DEFAULTS).length, 67)
+  assert.equal(Object.keys(DEFAULTS).length, 68)
   assert.equal(DEFAULTS.gengbaikeEnabled, true)
   assert.equal(DEFAULTS.geng8Enabled, true)
   assert.equal(resolveScraperPaths({}).ok, false)
@@ -314,6 +314,20 @@ test('每日详情上限 40：同日不再 spawn；次日重置', async () => {
     assert.equal(st.detailDay, localDay(clk.now()))
     assert.notEqual(st.detailDay, localDay(new Date(clk.now().getTime() - 24 * 60 * 60 * 1000)))
     assert.ok(spawn.calls.length > 41)
+    env.brain.close()
+  } finally { env.cleanup() }
+})
+
+test('站点每日详情上限跟档位走：少收 = 20', async () => {
+  const env = setup()
+  try {
+    const clk = makeClock('2026-12-19T10:00:00Z')
+    const candidates = Array.from({ length: 45 }, (_, i) => ({ title: `少收词${i}`, url: `https://gengbaike.cn/doc-view-${3000 + i}.html` }))
+    const spawn = fakeSpawn(({ mode, url }) => mode === 'latest' ? { code: 0, stdout: jsonl(candidates) } : { code: 0, stdout: jsonl([record(url, '词条' + url.slice(-4))]) })
+    const col = mkCollector(env, clk, spawn, { collectLevel: 'low', scraperDir: makeScraperDir(env.dir) })
+    const r = await col.runScraper('gengbaike', { now: clk.now() })
+    assert.equal(r.details, 20)
+    assert.equal(scraperState(env, 'gengbaike').detailCount, 20)
     env.brain.close()
   } finally { env.cleanup() }
 })

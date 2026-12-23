@@ -126,3 +126,21 @@ test('新默认值：6 小时间隔、B站/贴吧/萌娘/LLM/维基词典默认�
   assert.equal(sh.scraperDir.title !== undefined, true)
   assert.equal(sh.biliHotEnabled.title !== undefined, true)
 })
+
+test('设置页分组：每个可见键都存在、只出现一次；关键细项露出来；档位说明写了具体数字', () => {
+  const seen = new Set()
+  for (const s of mod.configSections) {
+    assert.ok(s.title && s.tab === true && Array.isArray(s.fields))
+    for (const k of s.fields) {
+      assert.ok(Object.hasOwn(DEFAULTS, k), '分组引用了不存在的键：' + k)
+      assert.ok(!seen.has(k), '键出现在两个分组：' + k); seen.add(k)
+    }
+  }
+  for (const k of ['injectMax', 'injectMaxChars', 'toolHint', 'vaultPath', 'cnmemeEnabled', 'biliHotEnabled', 'biliSuggestEnabled', 'tiebaHotEnabled', 'gengbaikeEnabled', 'geng8Enabled', 'platformSources', 'groupMinOccurrences', 'groupMinGroups', 'llmAcceptConfidence']) assert.ok(seen.has(k), k + ' 应露出')
+  // 档位换算的间隔/上限/额度不露，免得"改了没用"
+  for (const k of ['cnmemeIntervalHours', 'cnmemeDailyCap', 'platformDailyCap', 'llmDailyTokenCap', 'llmMaxTermsPerRun', 'llmEnabled', 'moegirlEnabled']) assert.ok(!seen.has(k), k + ' 由档位/总开关换算，不该露出')
+  assert.equal(mod.default.configSections, mod.configSections)
+  const c = mod.config.shape.collectLevel.desc, a = mod.config.shape.aiLevel.desc
+  for (const t of ['少收', '正常', '多收', '每 6 小时', '484']) assert.ok(c.includes(t), '收新梗说明缺：' + t)
+  for (const t of ['省着用', '3 万 token', '每 10 分钟最多审 4 个', '一天大约能审 300 个词']) assert.ok(a.includes(t), 'AI 档位说明缺：' + t)
+})
