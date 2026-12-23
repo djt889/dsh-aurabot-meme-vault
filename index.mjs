@@ -84,6 +84,11 @@ export const config = Schema.object(hideRest({
   llmDailyTokenCap: num('AI 每天最多用多少字数额度', DEFAULTS.llmDailyTokenCap, 0, 10_000_000, 100, '按 token 算，大约 1 个汉字 1 到 2 个 token。用完当天就停。'),
   llmMaxTokensPerCall: num('AI 每次解释最多写多长', DEFAULTS.llmMaxTokensPerCall, 64, 4000, 10, '按 token 算。'),
   llmMaxTermsPerRun: num('AI 每轮最多解释几个词', DEFAULTS.llmMaxTermsPerRun, 1, 20, 1, '每 10 分钟一轮。'),
+  llmCatchupEnabled: flag('待审核堆积时自动加快审核', DEFAULTS.llmCatchupEnabled, '待审核超过下面的条数时，AI 临时多审、多给点额度，追上后自动恢复正常速度。'),
+  llmCatchupBacklogThreshold: num('待审核超过多少条才加速', DEFAULTS.llmCatchupBacklogThreshold, 1, 100000, 1),
+  llmCatchupMultiplier: num('加速时额度和每轮条数放大几倍', DEFAULTS.llmCatchupMultiplier, 1, 20, 0.5),
+  llmCatchupMaxDailyTokenCap: num('加速时每天最多用多少字数额度（硬顶）', DEFAULTS.llmCatchupMaxDailyTokenCap, 0, 10_000_000, 100, '就算堆积很多，每天也不会超过这个数。'),
+  llmCatchupMaxPerRun: num('加速时每轮最多审几个词（硬顶）', DEFAULTS.llmCatchupMaxPerRun, 1, 200, 1),
 
   heatHalfLifeDays: num('梗的热度几天减半', DEFAULTS.heatHalfLifeDays, 0.1, 3650, 0.1, '没人提的梗会慢慢变冷。'),
   staleHeatBelow: num('热度低于多少算过气', DEFAULTS.staleHeatBelow, 0, 100, 0.01, '过气的梗还留着，只是排在后面。'),

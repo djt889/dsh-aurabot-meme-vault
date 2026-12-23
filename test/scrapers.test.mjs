@@ -79,7 +79,7 @@ function readScraperState(env, site) {
 }
 
 test('站点配置：DEFAULTS 56 键 + scrape 路径解析 + JSONL 解析', () => {
-  assert.equal(Object.keys(DEFAULTS).length, 59)
+  assert.equal(Object.keys(DEFAULTS).length, 64)
   assert.equal(DEFAULTS.gengbaikeEnabled, true)
   assert.equal(DEFAULTS.geng8Enabled, true)
   assert.equal(resolveScraperPaths({}).ok, false)
