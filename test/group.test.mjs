@@ -193,7 +193,7 @@ test('群聊生词：AI 判定是普通词就进回收站、不再计数；是�
     assert.ok(b.vault.locate('桌子') && b.vault.locate('显眼包'))
     const llm = { generate: async ({ text }) => text.includes('词条：桌子')
       ? '{"is_slang":false,"definition":"普通词汇。","confidence":0.9}'
-      : '{"is_slang":true,"definition":"指爱出风头的人。","confidence":0.8}' }
+      : '{"is_slang":true,"definition":"指爱出风头的人。","confidence":0.9}' }
     const out = await enrichPending({ brain: b, llm, now: new Date() })
     assert.equal(out.rejected, 1); assert.deepEqual(out.rejectedTitles, ['桌子']); assert.equal(out.enriched, 1)
     assert.equal(b.vault.locate('桌子'), null, '普通词不留在梗库和待审核')

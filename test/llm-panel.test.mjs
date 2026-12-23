@@ -7,7 +7,8 @@ import { buildEnrichPrompt, parseEnrichOutput, enrichPending } from '../lib/enri
 import { createPanelServer } from '../lib/panel.mjs'
 
 function replyFor(term) {
-  return '```json\n' + JSON.stringify({ definition: `LLM 给「${term}」的释义`, origin: '模型出处', usage: '模型用法', examples: ['模型例句一'], aliases: ['模型别名'], tags: ['模型标签'], confidence: 0.8 }) + '\n```'
+  // 0.9：群聊生词线索的收录门槛是 AUTO_ACCEPT_CLUE（0.85）
+  return '```json\n' + JSON.stringify({ definition: `LLM 给「${term}」的释义`, origin: '模型出处', usage: '模型用法', examples: ['模型例句一'], aliases: ['模型别名'], tags: ['模型标签'], confidence: 0.9 }) + '\n```'
 }
 
 test('LLM 提炼：只发标题不发原文；有把握的直接收录（active）；预算记账、模型选择、每日上限', async () => {

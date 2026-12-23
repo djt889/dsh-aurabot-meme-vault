@@ -63,7 +63,7 @@ test('新默认值：cnmeme 6h，B站热门/联想、贴吧、萌娘、LLM 默�
   assert.deepEqual(resolveConfig({ platformSources: '' }).platformSources, [])
   assert.equal(resolveConfig({ wiktionaryDailyCap: 0 }).wiktionary.dailyCap, 0)
   // index.mjs 的 Schema 默认值断言在 entry.test.mjs（那里有 aurabot 存根）
-  assert.equal(Object.keys(DEFAULTS).length, 64, '配置键：56 + 3（2026-12-22 精简：收新梗档位 / AI 审核档位 / 在线查梗）+ 5（2026-12-23 待审核追赶）')
+  assert.equal(Object.keys(DEFAULTS).length, 67, '配置键：56 + 3（2026-12-22 精简：收新梗档位 / AI 审核档位 / 在线查梗）+ 5（2026-12-23 待审核追赶）+ 3（2026-12-23 接梗优先新梗）')
 })
 
 test('平台注册表：内置百度热搜/抖音热榜/chinese-meme-dict 可用，旧占位仍不可用；默认全开由 tick 逐个调度', () => {
