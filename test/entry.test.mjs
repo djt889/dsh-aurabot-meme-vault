@@ -40,7 +40,7 @@ function makeCtx(dir) {
 const RAW = { cnmemeEnabled: false, biliHotEnabled: false, biliSuggestEnabled: false, tiebaHotEnabled: false, moegirlEnabled: false, llmEnabled: false, groupTermsEnabled: true, groupMinOccurrences: 1, groupMinSenders: 1, groupMinGroups: 1, officialJsonPath: '', v1DbPath: '' }
 
 test('入口：config 键与 DEFAULTS 一一对应；apply 注册工具/提示/钩子/面板/服务并能干净 dispose', async () => {
-  assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.0.0')
+assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.1.0')
   assert.deepEqual(Object.keys(mod.config.shape).sort(), Object.keys(DEFAULTS).sort())
   assert.equal(mod.config.shape.vaultPath.value, '')
   assert.equal(mod.config.shape.injectMax.value, DEFAULTS.injectMax)
@@ -116,7 +116,7 @@ test('新默认值：6 小时间隔、B站/贴吧/萌娘/LLM/维基词典默认�
   assert.equal(sh.wiktionaryDailyCap.value, 20)
   assert.equal(sh.wiktionaryRequestGapMs.value, 1600)
   assert.equal(sh.llmDailyTokenCap.value, 30000)
-  assert.equal(sh.llmMaxTokensPerCall.value, 600)
+assert.equal(sh.llmMaxTokensPerCall.value, 1200)
   assert.equal(sh.moegirlDailyCap.value, DEFAULTS.moegirlDailyCap)
   assert.equal(sh.gengbaikeEnabled.value, true)
   assert.equal(sh.geng8Enabled.value, true)

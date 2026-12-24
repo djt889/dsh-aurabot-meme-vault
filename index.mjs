@@ -233,11 +233,15 @@ export function apply(ctx, rawConfig = {}) {
   const runEnrich = async () => {
     const r = await enrichPending({ brain, llm: ctx.llm, now: new Date() })
     if (r && (r.enriched || r.rejected || r.failed)) {
-      log('info', `AI 补写：写回 ${r.enriched}、判定非梗删除 ${r.rejected}、失败 ${r.failed}、跳过 ${r.skipped}`)
-    } else if (r?.skipped && !r.reason) {
+      const pre = brain.prefilteredToday()
+      log('info', `AI 补写：写回 ${r.enriched}、判定非梗删除 ${r.rejected}、失败 ${r.failed}、跳过 ${r.skipped}${pre ? `；今天入库前预筛掉 ${pre} 个线索` : ''}`)
+    } else if (r?.overBudget) {
       const b = brain.llmBudget(new Date())
-      const cap = cfg.llm.dailyTokenCap
-      if (b && b.used >= cap && llmCapLogged !== b.day) { llmCapLogged = b.day; log('info', `AI 补写：今日额度已用完（${b.used}/${cap} token），明天继续`) }
+      const { cap, base, boosted } = brain.llmDailyCap()
+      if (b && llmCapLogged !== b.day) {
+        llmCapLogged = b.day
+        log('info', `AI 补写：今日额度已用完（${b.used}/${cap} token${boosted ? `，待审核堆积已自动放大，平时 ${base}` : ''}），明天继续`)
+      }
     }
     return r
   }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { setup, mkTmp } from './helpers.mjs'
+import { setup, mkTmp, reopen } from './helpers.mjs'
 import { buildEnrichPrompt, parseEnrichOutput, enrichPending } from '../lib/enrich.mjs'
 import { createPanelServer } from '../lib/panel.mjs'
 
@@ -109,6 +109,37 @@ test('parseEnrichOutput：容忍围栏与前后噪声，拒绝缺释义', () => 
   assert.equal(parseEnrichOutput('{"definition":"   "}'), null)
   const p = parseEnrichOutput('好的：\n```json\n{"definition":" 释义 ","origin":1,"usage":"用法","examples":["a",2,"b"],"aliases":"not-array","tags":["t"],"confidence":3}\n```')
   assert.equal(p.definition, '释义'); assert.equal(p.origin, ''); assert.deepEqual(p.examples, ['a', 'b']); assert.deepEqual(p.aliases, []); assert.equal(p.confidence, 1)
+})
+
+test('AI 输出解析失败 2 次就搁置：不再进候选、不算堆积；写进文件重启后还在；网络报错不计；主人保存后清零', async () => {
+  const raw = { llmEnabled: true, llmDailyTokenCap: 100000, llmMaxTermsPerRun: 5 }
+  const env = setup({ raw })
+  try {
+    const b = env.brain
+    const cand = b.addCandidate({ title: '老失败词', reason: '测试' })
+    const now = new Date('2026-12-24T05:00:00Z')
+    const cut = { generate: async () => '{"is_slang":true,"definition":"被截断的半个' }
+    await enrichPending({ brain: b, llm: { generate: async () => { throw new Error('网络错误') } }, now })
+    assert.equal(b.vault.entry(cand.path).enrich_failures, 0, '网络/模型报错不怪这个词')
+    assert.equal((await enrichPending({ brain: b, llm: cut, now })).failed, 1)
+    assert.equal(b.vault.entry(cand.path).enrich_failures, 1)
+    assert.equal(b.enrichCandidates().length, 1, '失败 1 次还会再试')
+    assert.equal((await enrichPending({ brain: b, llm: cut, now })).failed, 1)
+    assert.equal(b.enrichCandidates().length, 0, '失败 2 次搁置')
+    assert.equal(b._reviewBacklogCount(), 0, '搁置的不算待审核堆积，不会撑大额度')
+    const calls = []
+    await enrichPending({ brain: b, llm: { generate: async (a) => { calls.push(a); return '' } }, now })
+    assert.equal(calls.length, 0)
+    assert.match(fs.readFileSync(path.join(b.vault.root, ...cand.path.split('/')), 'utf8'), /\nenrich_failures: 2\n/)
+    const b2 = reopen(env, raw)
+    assert.equal(b2.enrichCandidates().length, 0, '重启后仍搁置')
+    assert.equal(b2.vault.entry(cand.path).status, 'review', '搁置的仍在待审核，主人能看到')
+    b2.close?.()
+    // 主人在聊天里改过：清零（human 条目本来也不进候选）
+    assert.equal(b.updateEntry({ title: '老失败词', summary: '主人写的释义' }).ok, true)
+    assert.equal(b.vault.entry(cand.path).enrich_failures, 0)
+    assert.doesNotMatch(fs.readFileSync(path.join(b.vault.root, ...cand.path.split('/')), 'utf8'), /enrich_failures/)
+  } finally { env.cleanup() }
 })
 
 async function listen(server) {

@@ -43,7 +43,7 @@ test('新默认值：cnmeme 6h，B站热门/联想、贴吧、萌娘、LLM 默�
   assert.equal(cfg.cnmeme.intervalHours, 6)
   for (const k of ['biliHot', 'biliSuggest', 'tiebaHot', 'moegirl', 'llm', 'wiktionary', 'group']) assert.equal(cfg[k].enabled, true, k + ' 默认开')
   assert.equal(cfg.llm.dailyTokenCap, 30000)
-  assert.equal(cfg.llm.maxTokensPerCall, 600)
+  assert.equal(cfg.llm.maxTokensPerCall, 1200)
   assert.equal(DEFAULTS.groupMinSenders, undefined)
   assert.equal(cfg.group.minSenders, undefined)
   assert.deepEqual(cfg.platformSources, ['baiduHot', 'douyinHot', 'memeDict'])

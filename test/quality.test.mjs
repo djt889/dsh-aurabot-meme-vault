@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { setup } from './helpers.mjs'
-import { looksLikeHeadline, isDictOffTopic, planCleanup, dictTagMap } from '../lib/quality.mjs'
+import { looksLikeHeadline, isDictOffTopic, planCleanup, dictTagMap, clueNoiseRule } from '../lib/quality.mjs'
 import { buildEnrichPrompt, enrichPending, AUTO_ACCEPT, AUTO_ACCEPT_CLUE } from '../lib/enrich.mjs'
 import { createBuiltinAdapters } from '../lib/adapters.mjs'
 
@@ -92,6 +92,34 @@ test('收紧收录：词库里产品/公司/财经类词条不再导入', async 
     const p = await ad.fetchCandidates({ cursor: null, limit: 10, fetch: fake, cacheDir: path.join(env.dataDir, 'c'), now: new Date('2026-12-23T00:00:00Z') })
     assert.deepEqual(p.candidates.map((c) => c.term), ['韭菜', '哈基米'])
     assert.equal(p.cursor, '3', '跳过的也算进游标，不会反复拉')
+  } finally { env.cleanup() }
+})
+
+test('入库前预筛：线索类来源里一眼不算梗的不进审核区，真梗和非线索来源不受影响', () => {
+  // 2026-12-24 线上审核区真实样本
+  const noise = [
+    ['《反向入侵》第一集', 'bilibili-hot', 'work-title'], ['BLG官宣Diable签约三年', 'tieba-hot', 'news'],
+    ['温瑞博全锦赛男单夺冠', 'platform:douyinHot', 'news'], ['东契奇受伤提前退赛', 'platform:douyinHot', 'news'],
+    ['自永高速拆迁款引讨论', 'platform:douyinHot', 'news'], ['窗外摇曳着紫色的风铃', 'platform:douyinHot', 'long-phrase'],
+    ['Anthropic全球搜罗纸质书', 'platform:baiduHot', 'brand-news'], ['到底', 'group-chat', 'chat-fragment'],
+    ['是不是', 'group-chat', 'chat-fragment'], ['我已经', 'group-chat', 'chat-fragment'], ['我不', 'group-chat', 'chat-fragment'],
+  ]
+  for (const [t, type, rule] of noise) assert.equal(clueNoiseRule(t, type), rule, t)
+  for (const t of ['显眼包', '哈基米', 'yyds', '996', '10w+', '545', '绝绝子', '我真的会谢', '普通热词', '热词乙', '线索词', '追不上风的男人', '芭比Q了', 'CPU我']) {
+    assert.equal(clueNoiseRule(t, 'group-chat'), '', t)
+  }
+  assert.equal(clueNoiseRule('我是', 'platform:baiduHot'), '', '虚词碎片只对群聊生词生效')
+  const env = setup()
+  try {
+    const b = env.brain
+    const r = b.addCandidate({ title: '东契奇受伤提前退赛', source: { name: 'd', type: 'platform:douyinHot' } })
+    assert.equal(r.action, 'skipped'); assert.equal(r.reason, 'prefilter'); assert.equal(r.rule, 'news')
+    assert.equal(b.addCandidate({ title: '到底', source: { name: 'group-chat', type: 'group-chat' } }).action, 'skipped')
+    assert.equal(b.prefilteredToday(), 2)
+    assert.equal(b.addCandidate({ title: '显眼包', source: { name: 'd', type: 'platform:douyinHot' } }).action, 'review')
+    // 非线索来源（站点、词库）一律不预筛
+    assert.equal(b.addCandidate({ title: '《某作品》里的名台词', source: { name: 's', type: 'site:geng8' } }).action, 'review')
+    assert.equal(b.addCandidate({ title: '某选手夺冠名场面', source: { name: 'm', type: 'platform:memeDict' } }).action, 'review')
   } finally { env.cleanup() }
 })
 

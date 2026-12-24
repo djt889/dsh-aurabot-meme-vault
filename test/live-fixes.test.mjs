@@ -117,3 +117,21 @@ test('AI 补写有日志：写回时记一条；额度用完当天只记一次',
     } finally { ret.dispose() }
   } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('额度日志：待审核堆积时显示放大后的实际上限，并注明平时额度', async () => {
+  const dir = mkTmp('mv-live-cap-')
+  try {
+    const { ctx, state } = makeCtx(dir, { generate: async () => '{}' })
+    const ret = mod.apply(ctx, { ...RAW, llmEnabled: true, llmDailyTokenCap: 100000, llmCatchupBacklogThreshold: 2, vaultPath: path.join(dir, 'vault') })
+    try {
+      for (const t of ['堆积词甲', '堆积词乙', '堆积词丙']) ret.brain.addCandidate({ title: t, reason: '测试' })
+      assert.deepEqual(ret.brain.llmDailyCap(), { cap: 300000, base: 100000, boosted: true })
+      ret.brain.llmBudget(new Date()).used = 299810
+      state.intervals[3].fn()
+      await new Promise((res) => setTimeout(res, 50))
+      const line = state.logs.find((l) => l.includes('今日额度已用完'))
+      assert.ok(line, state.logs.join('\n'))
+      assert.match(line, /299810\/300000 token，待审核堆积已自动放大，平时 100000/)
+    } finally { ret.dispose() }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
