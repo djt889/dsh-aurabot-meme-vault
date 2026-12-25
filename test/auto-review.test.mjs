@@ -109,7 +109,7 @@ test('档位说明的数字：收新梗每日总访问、AI 每天能审几个',
   assert.equal(aiPlan('normal').perRun, 4)
 })
 
-test('AI 收录门槛可调：调高后原本能收的词进回收站；线索词门槛再高 0.15', () => {
+test('AI 收录门槛可调：调高后原本能收的词进回收站；线索词门槛更高', () => {
   assert.equal(resolveConfig({ llmAcceptConfidence: 5 }).llm.acceptConfidence, 0.95)
   assert.equal(resolveConfig({ llmAcceptConfidence: 0 }).llm.acceptConfidence, 0.5)
   const env = setup({ raw: { llmEnabled: true, llmAcceptConfidence: 0.9 } })

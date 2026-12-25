@@ -31,7 +31,7 @@ export const configSections = [
   { title: '常用', tab: true, hint: '最常调的几项。档位的具体数字写在每项说明里。', fields: ['autoInject', 'collectLevel', 'aiLevel', 'onlineLookup', 'groupTermsEnabled'] },
   { title: '聊天里怎么用梗', tab: true, hint: '大肥鱼聊天时看到的梗解释：附几个、每个多长、要不要自己去查。', fields: ['injectMax', 'injectMaxChars', 'toolHint', 'lookupLimit'] },
   { title: '从哪收新梗', tab: true, hint: '每个来源单独开关。多久看一次、每天最多几次由「常用」里的「收新梗勤快程度」统一管；档位选「不收」时这里全部不生效。', fields: ['cnmemeEnabled', 'biliHotEnabled', 'biliSuggestEnabled', 'tiebaHotEnabled', 'platformSources', 'gengbaikeEnabled', 'geng8Enabled', 'scraperDir'] },
-  { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
+  { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，复审已收录的梗，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmRecheckEnabled', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
   { title: '存放位置', tab: true, hint: '一般留空用默认位置。', fields: ['vaultPath', 'v1DbPath', 'officialJsonPath'] },
 ]
 const VISIBLE = new Set(configSections.flatMap((s) => s.fields))
@@ -94,7 +94,8 @@ export const config = Schema.object(hideRest({
   llmDailyTokenCap: num('AI 每天最多用多少字数额度', DEFAULTS.llmDailyTokenCap, 0, 10_000_000, 100, '按 token 算，大约 1 个汉字 1 到 2 个 token。用完当天就停。'),
   llmMaxTokensPerCall: num('AI 每次解释最多写多长', DEFAULTS.llmMaxTokensPerCall, 64, 4000, 10, '按 token 算。'),
   llmMaxTermsPerRun: num('AI 每轮最多解释几个词', DEFAULTS.llmMaxTermsPerRun, 1, 20, 1, '每 10 分钟一轮。'),
-  llmAcceptConfidence: num('AI 多有把握才收录', DEFAULTS.llmAcceptConfidence, 0.5, 0.95, 0.05, 'AI 给每个新词打 0 到 1 的把握分，够这个数才收进梗库，不够的丢回收站（面板里能捞回）。0.7 = 默认；调高收得少但更准，调低收得多但混进普通词。只来自热搜、热榜、群聊的词门槛自动再高 0.15（最高 0.95）。'),
+  llmAcceptConfidence: num('AI 多有把握才收录', DEFAULTS.llmAcceptConfidence, 0.5, 0.95, 0.05, 'AI 给每个新词打 0 到 1 的把握分，够这个数才收进梗库，不够的丢回收站（面板里能捞回）。0.8 = 默认；调高收得少但更准，调低收得多但混进普通词。只来自热搜、热榜、群聊的词门槛自动更高（默认 0.85，最高 0.95）。'),
+  llmRecheckEnabled: flag('复审已收录的梗', DEFAULTS.llmRecheckEnabled, 'AI 空下来（待审核没堆积、当天额度没用完）时，把已收录的梗分批再过一遍，判成普通词的挪进回收站（面板里能捞回）。'),
   llmCatchupEnabled: flag('待审核堆积时自动加快审核', DEFAULTS.llmCatchupEnabled, `待审核超过 ${DEFAULTS.llmCatchupBacklogThreshold} 条时，AI 临时把额度和每轮个数放大 ${DEFAULTS.llmCatchupMultiplier} 倍（每天最多 ${DEFAULTS.llmCatchupMaxDailyTokenCap / 10000} 万 token），追上后自动恢复。关掉就一直按档位的速度审。`),
   llmCatchupBacklogThreshold: num('待审核超过多少条才加速', DEFAULTS.llmCatchupBacklogThreshold, 1, 100000, 1),
   llmCatchupMultiplier: num('加速时额度和每轮条数放大几倍', DEFAULTS.llmCatchupMultiplier, 1, 20, 0.5),
@@ -243,6 +244,16 @@ export function apply(ctx, rawConfig = {}) {
         log('info', `AI 补写：今日额度已用完（${b.used}/${cap} token${boosted ? `，待审核堆积已自动放大，平时 ${base}` : ''}），明天继续`)
       }
     }
+    // 1.3.0 已收录复审：补写没超预算才跑（runRecheck 自带 llm/复审开关与待审核积压门禁）。
+    try {
+      if (cfg.llm.enabled && cfg.llm.recheckEnabled && !r?.overBudget) {
+        const rc = await brain.runRecheck({ llm: ctx.llm, now: new Date() })
+        if (rc?.checked) {
+          const st = brain.recheckStats()
+          log('info', `复审已收录：看了 ${rc.checked} 条，判定非梗移进回收站 ${rc.dropped} 条（累计 ${st.done}/${st.total}` + (st.dropped ? `，已删 ${st.dropped}` : '') + `）`)
+        }
+      }
+    } catch (err) { log('warn', '复审已收录失败：' + String(err?.message || err).slice(0, 160)) }
     return r
   }
   const guarded = (label, fn) => () => {
