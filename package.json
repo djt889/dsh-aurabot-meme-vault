@@ -1,6 +1,6 @@
 {
   "name": "@djt889/meme-vault",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "梗百科 MemeVault：本地 Markdown 梗库 + AuraBot 自动参考注入、增量同步与采集、审核区、热度与浏览面板。",
   "type": "module",
   "main": "index.mjs",

@@ -285,9 +285,11 @@ export function apply(ctx, rawConfig = {}) {
   } catch { Promise.resolve().then(startup).catch(() => {}) }
 
   // 提供平台源注册接口给鱼游记等适配器：ctx.get('meme-vault') / ctx.require('meme-vault')。
+  // submit({ from, title, url?, evidence? })：别的模块送一个疑似梗进审核区，梗百科自己去重、补写、判断是不是梗。
   try {
     if (typeof ctx.provide === 'function') {
       ctx.provide('meme-vault', {
+        submit: (item) => { try { return brain.submit({ ...(item || {}), now: new Date() }) } catch (err) { return { action: 'failed', error: String(err?.message || err) } } },
         registerPlatformSource: (adapter) => platform.register(adapter),
         getPlatformSource: (id) => platform.get(id),
         listPlatformSources: () => platform.list(),

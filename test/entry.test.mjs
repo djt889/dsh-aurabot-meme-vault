@@ -40,7 +40,7 @@ function makeCtx(dir) {
 const RAW = { cnmemeEnabled: false, biliHotEnabled: false, biliSuggestEnabled: false, tiebaHotEnabled: false, moegirlEnabled: false, llmEnabled: false, groupTermsEnabled: true, groupMinOccurrences: 1, groupMinSenders: 1, groupMinGroups: 1, officialJsonPath: '', v1DbPath: '' }
 
 test('入口：config 键与 DEFAULTS 一一对应；apply 注册工具/提示/钩子/面板/服务并能干净 dispose', async () => {
-assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.1.0')
+assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.2.0')
   assert.deepEqual(Object.keys(mod.config.shape).sort(), Object.keys(DEFAULTS).sort())
   assert.equal(mod.config.shape.vaultPath.value, '')
   assert.equal(mod.config.shape.injectMax.value, DEFAULTS.injectMax)
