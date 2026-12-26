@@ -29,7 +29,7 @@ const GAP = '单位是毫秒，1000 = 1 秒。最少 1.5 秒，太快容易被�
  */
 export const configSections = [
   { title: '常用', tab: true, hint: '最常调的几项。档位的具体数字写在每项说明里。', fields: ['autoInject', 'collectLevel', 'aiLevel', 'onlineLookup', 'groupTermsEnabled'] },
-  { title: '聊天里怎么用梗', tab: true, hint: '大肥鱼聊天时看到的梗解释：附几个、每个多长、要不要自己去查。', fields: ['injectMax', 'injectMaxChars', 'toolHint', 'lookupLimit'] },
+  { title: '聊天里怎么用梗', tab: true, hint: '大肥鱼聊天时看到的梗解释：附几个、每个多长、要不要自己去查。', fields: ['injectMax', 'injectHot', 'injectMaxChars', 'toolHint', 'lookupLimit'] },
   { title: '从哪收新梗', tab: true, hint: '每个来源单独开关。多久看一次、每天最多几次由「常用」里的「收新梗勤快程度」统一管；档位选「不收」时这里全部不生效。', fields: ['cnmemeEnabled', 'biliHotEnabled', 'biliSuggestEnabled', 'tiebaHotEnabled', 'platformSources', 'gengbaikeEnabled', 'geng8Enabled', 'scraperDir'] },
   { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，复审已收录的梗，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmRecheckEnabled', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
   { title: '存放位置', tab: true, hint: '一般留空用默认位置。', fields: ['vaultPath', 'v1DbPath', 'officialJsonPath'] },
@@ -52,6 +52,7 @@ export const config = Schema.object(hideRest({
   indexCache: flag('加快启动', DEFAULTS.indexCache, '把搜索用的目录存一份，下次启动不用重新整理。一般开着。'),
   autoInject: flag('聊天里提到梗时，悄悄给大肥鱼附上解释', DEFAULTS.autoInject, '只给大肥鱼自己看，帮它听懂梗，不会发到群里。附几个、每个多长在「聊天里怎么用梗」页调。'),
   injectMax: num('每条消息最多附几个梗', DEFAULTS.injectMax, 0, 10, 1, '一条消息里提到好几个梗时，最多给大肥鱼附几个。0 = 不附（和关掉上面的开关一样）。附得多它懂得多，但每轮多花点字数。'),
+  injectHot: num('每轮顺带给几个热梗', DEFAULTS.injectHot, 0, 10, 1, '就算消息里没提到梗，也从最近最火的梗里随机挑几个给大肥鱼当素材，让它聊天时梗多一点。0 = 不给。'),
   injectMaxChars: num('附上的解释最多几个字', DEFAULTS.injectMaxChars, 40, 1000, 10, '这是「简略版」：聊天时自动附的解释超过这个字数就截断。想看全文，大肥鱼得自己去查（下面两项）。'),
   toolHint: flag('提醒大肥鱼可以自己查梗', DEFAULTS.toolHint, '打开后，遇到不懂的词或简略解释不够用时，大肥鱼会主动去梗库查「详细版」（每条最多 1200 字，带别名和来源）。'),
   lookupLimit: num('自己查梗时一次最多看几条', DEFAULTS.lookupLimit, 1, 10, 1, '大肥鱼主动查梗（详细版）时一次拿回几条结果。多了更全，但更占字数。'),

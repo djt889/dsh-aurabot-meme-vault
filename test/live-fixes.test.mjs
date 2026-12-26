@@ -26,13 +26,47 @@ test('自动参考只认标题/别名：关键词里的日常词（吃饭/上班
 })
 
 test('热度跟着改：bumpHeatForText 不再因关键词命中给无关条目加热度', () => {
-  const env = setup()
+  const env = setup({ raw: { injectHot: 0 } })
   try {
     const b = env.brain
     assert.equal(b.addEntry({ title: '拿过筷子', summary: '看腻热点去吃饭', aliases: '' }).ok, true)
     assert.equal(b.updateEntry({ title: '拿过筷子', keywords: '吃饭,吃瓜' }).ok, true)
     assert.deepEqual(b.bumpHeatForText('中午一起吃饭'), [])
     assert.equal(b.composeInjection('中午一起吃饭'), '')
+    b.close()
+  } finally { env.cleanup() }
+})
+
+test('每轮顺带给热梗：消息没提到梗也附几条，不重复、不带待审核的', () => {
+  const env = setup({ raw: { injectHot: 2 } })
+  try {
+    const b = env.brain
+    for (const t of ['针不戳', '绝绝子', '蚌埠住了']) assert.equal(b.addEntry({ title: t, summary: `${t}的释义` }).ok, true)
+    b.addCandidate({ title: '待审词', source: 'test', summary: '还没审' })
+    const out = b.composeInjection('中午一起吃饭')
+    assert.match(out, /最近热梗/)
+    assert.doesNotMatch(out, /待审词|这条消息里提到/)
+    assert.equal((out.match(/^\d+\. 「/gm) || []).length, 2)
+    const both = b.composeInjection('今天真是针不戳')
+    assert.match(both, /这条消息里提到的梗：\n1\. 「针不戳」/)
+    assert.equal((both.match(/「针不戳」/g) || []).length, 1, '命中的梗不再出现在热梗里')
+    b.close()
+  } finally { env.cleanup() }
+})
+
+test('进了回收站的词，采集源再送来也不重建；恢复后照常合并', () => {
+  const env = setup()
+  try {
+    const b = env.brain
+    const entry = { title: '招财猫', summary: '日本招揽生意的猫摆件', sources: [{ name: 'x', type: 'cnmeme', url: '', license: 'x' }] }
+    assert.equal(b.ingest(entry, { mode: 'sync' }).action, 'added')
+    const rec = b.vault.locate('招财猫')
+    b.vault.softDelete(rec.path, { reason: 'owner-cleanup:not-meme', by: 'owner' })
+    b._removeMaps(b._snapshot(rec))
+    assert.deepEqual(b.ingest(entry, { mode: 'sync' }), { action: 'skipped', reason: 'trashed' })
+    assert.equal(b.vault.locate('招财猫'), null)
+    assert.equal(b.restoreEntry({ id: b.vault.trashList()[0].id }).ok, true)
+    assert.notEqual(b.ingest(entry, { mode: 'sync' }).action, 'skipped')
     b.close()
   } finally { env.cleanup() }
 })

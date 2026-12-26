@@ -63,7 +63,7 @@ test('新默认值：cnmeme 6h，B站热门/联想、贴吧、萌娘、LLM 默�
   assert.deepEqual(resolveConfig({ platformSources: '' }).platformSources, [])
   assert.equal(resolveConfig({ wiktionaryDailyCap: 0 }).wiktionary.dailyCap, 0)
   // index.mjs 的 Schema 默认值断言在 entry.test.mjs（那里有 aurabot 存根）
-  assert.equal(Object.keys(DEFAULTS).length, 69, '配置键：56 + 3（2026-12-22 精简：收新梗档位 / AI 审核档位 / 在线查梗）+ 5（2026-12-23 待审核追赶）+ 3（2026-12-23 接梗优先新梗）+ 1（2026-12-23 AI 收录门槛）+ 1（2026-12-25 已收录复审）')
+  assert.equal(Object.keys(DEFAULTS).length, 70, '配置键：56 + 3（2026-12-22 精简：收新梗档位 / AI 审核档位 / 在线查梗）+ 5（2026-12-23 待审核追赶）+ 3（2026-12-23 接梗优先新梗）+ 1（2026-12-23 AI 收录门槛）+ 1（2026-12-25 已收录复审）+ 1（2026-12-26 每轮顺带热梗）')
 })
 
 test('平台注册表：内置百度热搜/抖音热榜/chinese-meme-dict 可用，旧占位仍不可用；默认全开由 tick 逐个调度', () => {
@@ -150,14 +150,14 @@ test('chinese-meme-dict：CC BY 4.0 完整释义直接入库（active）、保�
     assert.equal(r.ok, true, JSON.stringify(r))
     assert.equal(r.requests, 1); assert.equal(r.processed, 3); assert.equal(r.matched, 1)
     assert.equal(r.added + r.review, 2, JSON.stringify(r))
-    assert.equal(r.added, 1); assert.equal(r.review, 1)
+    assert.equal(r.added, 0); assert.equal(r.review, 2, '2026-12-26：词库条目一律先进审核区')
     // 已有条目不覆盖
     const kept = b.vault.locate('哈基米')
     assert.equal(kept.summary, '主人手写的哈基米释义'); assert.equal(kept.path, own.path)
-    // 新词直接入库 active，自带完整释义，不再标「待整理」
+    // 新词带完整释义进审核区（等 AI 判定是不是梗），不标「待整理」
     const a = b.vault.locate('新梗甲')
     assert.ok(a, '新梗甲 应入库')
-    assert.equal(a.status, 'active')
+    assert.equal(a.status, 'review')
     assert.equal(a.summary, '这是词库自带的原创释义。')
     assert.equal(a.origin, '网络社群')
     assert.equal(a.usage, '')

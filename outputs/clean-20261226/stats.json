@@ -1,0 +1,71 @@
+{
+  "total": 17136,
+  "byVerdict": {
+    "meme": 4939,
+    "keep": 7710,
+    "unsure": 1152,
+    "junk": 3057,
+    "keep-protected": 4,
+    "dup": 274
+  },
+  "byStatusVerdict": {
+    "active/meme": 3856,
+    "active/keep": 7710,
+    "active/unsure": 952,
+    "active/junk": 2491,
+    "review/junk": 566,
+    "review/unsure": 200,
+    "active/keep-protected": 4,
+    "review/meme": 1083,
+    "review/dup": 274
+  },
+  "bySourceJunk": {
+    "platform:memeDict": 3052,
+    "platform:douyinHot": 3,
+    "group-chat": 24,
+    "v1+cnmeme": 198,
+    "cnmeme": 28,
+    "site:gengbaike": 8,
+    "platform:baiduHot": 3,
+    "v1-manual": 6,
+    "platform:memeDict+cnmeme": 2,
+    "platform:memeDict+site:geng8": 3,
+    "v1+cnmeme+site:gengbaike": 1,
+    "v1": 2,
+    "v1+cnmeme+platform:memeDict": 1
+  },
+  "judged": 9022,
+  "sampleChecked": 400,
+  "badLines": 0,
+  "sampleCheck": {
+    "checked": 400,
+    "junkFound": 27,
+    "titles": [
+      "超级变变变",
+      "东方甄选事件",
+      "电光超人古立特",
+      "电锯人烂尾",
+      "端脑",
+      "胆小菇之梦",
+      "甘油球事件",
+      "后弦过桥编曲争议",
+      "湖北高速",
+      "火星人害怕音乐",
+      "咖啡离世",
+      "嘉心糖偷图改嘉然",
+      "忌生冷忌辛辣",
+      "璃月建筑是日式建筑",
+      "龙辰辰",
+      "上海Manner咖啡店打人事件",
+      "特级厨师",
+      "铁甲小宝",
+      "万能充",
+      "小糊涂神"
+    ]
+  },
+  "junkTotal": 3331,
+  "junkActive": 2491,
+  "junkReview": 840,
+  "promote": 1083,
+  "unsure": 1152
+}
