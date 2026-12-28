@@ -156,3 +156,35 @@ test('词库条目一次性拆用法：只碰纯词库条目、只跑一次，hu
     assert.equal(b3.vault.locate('新词库词').usage, '约 2021 年流行')
   } finally { env.cleanup() }
 })
+
+test('AI 补用法让位给 cnmeme：还没取详情的 cnmeme 梗先不送 AI；详情取过（含 404）才轮到它', async () => {
+  const env = setup({ raw: { cnmemeEnabled: true, llmEnabled: true, llmDailyTokenCap: 1000000 } })
+  try {
+    const cn = (t) => [{ name: 'cnmeme.wiki', type: 'cnmeme', url: 'https://cnmeme.wiki/entry/' + encodeURIComponent(t), license: 'x' }]
+    const dict = [{ name: 'd', type: 'platform:memeDict', url: 'u', license: 'x' }]
+    const b = env.brain
+    b.ingest({ title: '等详情', summary: '释义', sources: cn('等详情') }, { mode: 'import' })
+    b.ingest({ title: '没详情页', summary: '释义', sources: cn('没详情页') }, { mode: 'import' })
+    b.ingest({ title: '词库梗', summary: '释义', sources: dict }, { mode: 'import' })
+    const clk = makeClock('2026-12-28T00:00:00Z')
+    const f = fakeFetch(() => ({ status: 404, body: { detail: '词条不存在' } }))
+    const col = new Collector({ brain: b, cfg: b.cfg, stateDir: path.join(env.dataDir, 'state'), fetchImpl: f, sleep: clk.sleep, now: clk.now })
+    b.collector = col
+    col.cn.detailQueue = [{ slug: '没详情页', title: '没详情页' }]
+    const seen = []
+    const llm = { generate: async ({ text }) => {
+      const titles = [...String(text).matchAll(/\d+\. (.+?)：/g)].map((m) => m[1]); seen.push(...titles)
+      return JSON.stringify({ items: titles.map((t, i) => ({ n: i + 1, usage: t + '的用法', examples: [] })) })
+    } }
+    await b.runUsageFill({ llm })
+    assert.deepEqual(seen, ['词库梗'], 'cnmeme 的两条都还没取详情，先不送 AI')
+    assert.ok(b.usageState.queue.length >= 2, '跳过的留在队里')
+    await col.runCnMemeDetails({ now: clk.now() })
+    assert.equal(col.cn.detailAt['没详情页'], '', '404 也记成看过')
+    seen.length = 0
+    await b.runUsageFill({ llm })
+    assert.deepEqual(seen, ['没详情页'], '详情页没有的，才交给 AI 补')
+    assert.equal(b.vault.locate('没详情页').usage, '没详情页的用法')
+    assert.equal(b.vault.locate('等详情').usage || '', '')
+  } finally { env.cleanup() }
+})
