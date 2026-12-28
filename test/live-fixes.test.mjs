@@ -147,7 +147,7 @@ test('启动即补跑热度衰减：模块频繁重载时 6 小时定时器轮�
 test('AI 补写有日志：写回时记一条；额度用完当天只记一次', async () => {
   const dir = mkTmp('mv-live-llm-')
   try {
-    const llm = { generate: async () => JSON.stringify({ isSlang: true, definition: '测试释义', origin: '', usage: '', tags: [], confidence: 0.9 }) }
+    const llm = { generate: async () => JSON.stringify({ isSlang: true, definition: '测试释义', origin: '', usage: '测试用法', tags: [], confidence: 0.9 }) }
     const { ctx, state } = makeCtx(dir, llm)
     const ret = mod.apply(ctx, { ...RAW, llmEnabled: true, llmDailyTokenCap: 100000, vaultPath: path.join(dir, 'vault') })
     try {

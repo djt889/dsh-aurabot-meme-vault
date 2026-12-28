@@ -1,11 +1,12 @@
 // 1.5.0 补用法：按热度排队、只填空字段、human/locked 不碰、解析失败整批重试、预算不够停、断点续跑。
+// 1.6.0：补用法与审新词共用 llmDailyTokenCap；审新词时没写用法的不收。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { setup, reopen } from './helpers.mjs'
-import { buildUsagePrompt, parseUsageOutput } from '../lib/enrich.mjs'
+import { buildUsagePrompt, parseUsageOutput, enrichPending, buildEnrichPrompt } from '../lib/enrich.mjs'
 import { resolveConfig } from '../lib/config.mjs'
-import { USAGE_BATCH } from '../lib/brain.mjs'
+import { USAGE_BATCH, ENRICH_FAIL_PARK } from '../lib/brain.mjs'
 import { memeCard } from '../lib/play.mjs'
 
 const titlesOf = (text) => [...String(text).matchAll(/\d+\. (.+?)：/g)].map((m) => m[1])
@@ -77,7 +78,7 @@ test('补用法容错：模型报错或答非所问整批挪队尾重试；模�
     assert.deepEqual(b.usageStats(), { done: 3, total: 3, filled: 1 }, '没写的也算看过，不反复问')
     b.close()
   } finally { env.cleanup() }
-  const env2 = setup({ raw: { llmEnabled: true, llmDailyTokenCap: 1000000, llmUsageDailyTokenCap: 300 } })
+  const env2 = setup({ raw: { llmEnabled: true, llmDailyTokenCap: 300 } })
   try {
     const b = env2.brain
     addActive(b, '没钱词')
@@ -86,9 +87,18 @@ test('补用法容错：模型报错或答非所问整批挪队尾重试；模�
     assert.equal(called, 0)
     assert.equal(out.overBudget, true)
     assert.deepEqual(b.usageStats(), { done: 0, total: 1, filled: 0 }, '预算不够时队列原样留着')
-    assert.equal(b.llmBudget().used, 0, '补用法不占 AI 补写的共用额度')
+    assert.equal(b.llmBudget().skipped, 1, '补用法走共用额度：额度不够记一次跳过')
     b.close()
   } finally { env2.cleanup() }
+  const env3 = setup({ raw: { llmEnabled: true, llmDailyTokenCap: 1000000 } })
+  try {
+    const b = env3.brain
+    addActive(b, '记账词')
+    await b.runUsageFill({ llm: fillAll() })
+    assert.ok(b.llmBudget().used > 0, '补用法花的记在共用额度上')
+    assert.equal(b.llmBudget().calls, 1)
+    b.close()
+  } finally { env3.cleanup() }
 })
 
 test('补用法断点续跑、关开关不跑、待审核积压让路', async () => {
@@ -115,7 +125,9 @@ test('补用法断点续跑、关开关不跑、待审核积压让路', async ()
 test('补用法提示词与解析', () => {
   assert.equal(resolveConfig({}).llm.usageFillEnabled, true)
   assert.equal(resolveConfig({ llmUsageFillEnabled: false }).llm.usageFillEnabled, false)
-  assert.equal(resolveConfig({}).llm.usageDailyTokenCap, 40000)
+  assert.equal(resolveConfig({}).llm.dailyTokenCap, 400000, '审新词、补用法、复审共用一份，默认 40 万')
+  assert.equal(resolveConfig({ llmUsageDailyTokenCap: 40000 }).llm.usageDailyTokenCap, undefined, '旧的单独额度不再生效')
+  assert.ok(USAGE_BATCH >= 20 && USAGE_BATCH <= 25)
   const p = buildUsagePrompt([{ title: '老六', summary: '来源 “老六”最初来自 FPS 游戏，后来引申为阴人的玩家。' }])
   assert.ok(p.text.includes('1. 老六：来源'))
   assert.ok(p.system.includes('拿不准'))
@@ -123,4 +135,30 @@ test('补用法提示词与解析', () => {
   assert.deepEqual([...got], [[1, { usage: '朋友 偷袭你时', examples: ['你个老六', 'a'] }]])
   assert.equal(parseUsageOutput('没有 JSON', 2), null)
   assert.equal(parseUsageOutput('{"items":"x"}', 2), null)
+})
+
+test('审新词：是梗但没写用法不收，留在审核区记失败；写了用法和例句一次入库', async () => {
+  assert.match(buildEnrichPrompt('老六').text, /"usage":"必填/)
+  const env = setup({ raw: { llmEnabled: true, llmDailyTokenCap: 1000000, llmMaxTermsPerRun: 5 } })
+  try {
+    const b = env.brain
+    b.addCandidate({ title: '没用法词', reason: '测试' })
+    b.addCandidate({ title: '有用法词', reason: '测试' })
+    const llm = { generate: async ({ text }) => JSON.stringify(text.includes('词条：没用法词')
+      ? { is_slang: true, definition: '释义', usage: '', examples: [], confidence: 0.95 }
+      : { is_slang: true, definition: '释义', usage: '朋友装傻时回', examples: ['又来这套', '你这是', '第三句', '第四句'], confidence: 0.95 }) }
+    const out = await enrichPending({ brain: b, llm })
+    assert.equal(out.incomplete, 1)
+    assert.deepEqual(out.enrichedTitles, ['有用法词'])
+    const bad = b.vault.locate('没用法词')
+    assert.equal(bad.status, 'review', '没用法不收录')
+    assert.equal(bad.enrich_failures, 1)
+    const good = b.vault.locate('有用法词')
+    assert.equal(good.status, 'active')
+    assert.equal(good.usage, '朋友装傻时回')
+    assert.deepEqual(good.examples, ['又来这套', '你这是', '第三句'], '例句最多 3 条')
+    for (let i = 1; i < ENRICH_FAIL_PARK; i++) await enrichPending({ brain: b, llm })
+    assert.equal(b.enrichCandidates(10).length, 0, '反复没用法就搁置，不再白花额度')
+    b.close()
+  } finally { env.cleanup() }
 })

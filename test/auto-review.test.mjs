@@ -24,7 +24,7 @@ test('AI 审核：把握不够或不是梗进回收站；是同一个梗就并�
       if (text.includes('词条：拿不准词')) return reply({ is_slang: true, confidence: AUTO_ACCEPT - 0.1 })
       if (text.includes('词条：新闻标题某某')) return reply({ is_slang: false, confidence: 0.9 })
       if (text.includes('词条：绝绝紫')) return reply({ is_slang: true, same_as_similar: true, confidence: 0.9 })
-      return reply({ is_slang: true, definition: 'AI 写的释义', confidence: 0.9, tags: ['AI标签'] })
+      return reply({ is_slang: true, definition: 'AI 写的释义', usage: 'AI 写的用法', confidence: 0.9, tags: ['AI标签'] })
     } }
     const out = await enrichPending({ brain: b, llm, now: new Date('2026-12-22T05:00:00Z') })
     assert.equal(out.rejected, 2)
@@ -97,7 +97,7 @@ test('档位不会把露出来的来源开关重新打开；用户关掉的来�
   // 线上现存配置（全部默认值 + normal/normal）展开后与改动前一致
   const live = resolveConfig({ ...DEFAULTS, llmDailyTokenCap: 30000, llmMaxTermsPerRun: 2 })
   for (const k of ['cnmeme', 'biliHot', 'biliSuggest', 'tiebaHot']) assert.equal(live[k].enabled, true, k)
-  assert.equal(live.siteScrapers.gengbaike.enabled, true); assert.equal(live.llm.dailyTokenCap, 100000); assert.equal(live.llm.maxTermsPerRun, 4)
+  assert.equal(live.siteScrapers.gengbaike.enabled, true); assert.equal(live.llm.dailyTokenCap, 400000); assert.equal(live.llm.maxTermsPerRun, 4)
   assert.equal(live.llm.acceptConfidence, AUTO_ACCEPT)
 })
 
@@ -105,7 +105,7 @@ test('档位说明的数字：收新梗每日总访问、AI 每天能审几个',
   assert.equal(collectPlan('off'), null)
   assert.equal(collectPlan('normal').total, 300 + 8 + 30 + 6 + 20 * 3 + 40 * 2)
   assert.equal(collectPlan('low').total * 2, collectPlan('normal').total)
-  assert.deepEqual([aiPlan('save').perDay, aiPlan('normal').perDay, aiPlan('fast').perDay], [30, 100, 300])
+  assert.deepEqual([aiPlan('save').perDay, aiPlan('normal').perDay, aiPlan('fast').perDay], [100, 400, 1000])
   assert.equal(aiPlan('normal').perRun, 4)
 })
 
@@ -120,6 +120,6 @@ test('AI 收录门槛可调：调高后原本能收的词进回收站；线索�
     assert.ok(b.applyEnrichment(rec.path, { isSlang: true, confidence: 0.85, definition: '释义' }).rejected, '0.85 < 0.9 应拒')
     b.addCandidate({ title: '门槛测试词二', reason: '测试' })
     const rec2 = b.vault.locate('门槛测试词二')
-    assert.ok(b.applyEnrichment(rec2.path, { isSlang: true, confidence: 0.92, definition: '释义' }).accepted)
+    assert.ok(b.applyEnrichment(rec2.path, { isSlang: true, confidence: 0.92, definition: '释义', usage: '用法' }).accepted)
   } finally { env.cleanup() }
 })

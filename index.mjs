@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { Schema } from 'aurabot'
 import { DEFAULTS, resolveConfig, collectLevelNote, aiLevelNote, levelChoices } from './lib/config.mjs'
-import { Brain } from './lib/brain.mjs'
+import { Brain, USAGE_BATCH } from './lib/brain.mjs'
 import { Collector } from './lib/collector.mjs'
 import { createPlatformRegistry } from './lib/platform.mjs'
 import { createPanelServer } from './lib/panel.mjs'
@@ -31,7 +31,7 @@ export const configSections = [
   { title: '常用', tab: true, hint: '最常调的几项。档位的具体数字写在每项说明里。', fields: ['autoInject', 'collectLevel', 'aiLevel', 'onlineLookup', 'groupTermsEnabled'] },
   { title: '聊天里怎么用梗', tab: true, hint: '大肥鱼聊天时看到的梗解释：附几个、每个多长、要不要自己去查。', fields: ['injectMax', 'injectHot', 'injectMaxChars', 'toolHint', 'lookupLimit'] },
   { title: '从哪收新梗', tab: true, hint: '每个来源单独开关。多久看一次、每天最多几次由「常用」里的「收新梗勤快程度」统一管；档位选「不收」时这里全部不生效。', fields: ['cnmemeEnabled', 'biliHotEnabled', 'biliSuggestEnabled', 'tiebaHotEnabled', 'platformSources', 'gengbaikeEnabled', 'geng8Enabled', 'scraperDir'] },
-  { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，复审已收录的梗，给梗补用法，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmRecheckEnabled', 'llmUsageFillEnabled', 'llmUsageDailyTokenCap', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
+  { title: '审核门槛', tab: true, hint: 'AI 审新梗收得多严，复审已收录的梗，给梗补用法，群里的新词要多常见才送审。', fields: ['llmAcceptConfidence', 'llmRecheckEnabled', 'llmUsageFillEnabled', 'llmCatchupEnabled', 'groupMinOccurrences', 'groupMinGroups'] },
   { title: '存放位置', tab: true, hint: '一般留空用默认位置。', fields: ['vaultPath', 'v1DbPath', 'officialJsonPath'] },
 ]
 const VISIBLE = new Set(configSections.flatMap((s) => s.fields))
@@ -97,8 +97,7 @@ export const config = Schema.object(hideRest({
   llmMaxTermsPerRun: num('AI 每轮最多解释几个词', DEFAULTS.llmMaxTermsPerRun, 1, 20, 1, '每 10 分钟一轮。'),
   llmAcceptConfidence: num('AI 多有把握才收录', DEFAULTS.llmAcceptConfidence, 0.5, 0.95, 0.05, 'AI 给每个新词打 0 到 1 的把握分，够这个数才收进梗库，不够的丢回收站（面板里能捞回）。0.8 = 默认；调高收得少但更准，调低收得多但混进普通词。只来自热搜、热榜、群聊的词门槛自动更高（默认 0.85，最高 0.95）。'),
   llmRecheckEnabled: flag('复审已收录的梗', DEFAULTS.llmRecheckEnabled, 'AI 空下来（待审核没堆积、当天额度没用完）时，把已收录的梗分批再过一遍，判成普通词的挪进回收站（面板里能捞回）。'),
-  llmUsageFillEnabled: flag('给梗补「怎么用」', DEFAULTS.llmUsageFillEnabled, '按热度从高到低给缺用法的梗补一句「聊天里怎么接」和 1~2 句例句，大肥鱼聊天时就知道怎么玩这个梗。只填空着的，已有的和你手改过的不动。每 10 分钟最多 2 批、每批 8 条。'),
-  llmUsageDailyTokenCap: num('补用法每天最多花多少 token', DEFAULTS.llmUsageDailyTokenCap, 0, 1_000_000, 1000, '补用法单独算账，不占上面 AI 补写的额度。每批 8 条约 2500 token，默认 40000 一天大约补 120 条。0 = 不补。'),
+  llmUsageFillEnabled: flag('给老梗补「怎么用」', DEFAULTS.llmUsageFillEnabled, `新收的梗在审核时就写好用法和例句；这一项只管库里早先收的、还缺用法的梗：按热度从高到低补一句「聊天里怎么接」和 1~2 句例句。只填空着的，已有的和你手改过的不动。每 10 分钟最多 2 批、每批 ${USAGE_BATCH} 条，和 AI 审新梗共用「AI 审新梗」档位里的每日额度（审新词优先）。`),
   llmCatchupEnabled: flag('待审核堆积时自动加快审核', DEFAULTS.llmCatchupEnabled, `待审核超过 ${DEFAULTS.llmCatchupBacklogThreshold} 条时，AI 临时把额度和每轮个数放大 ${DEFAULTS.llmCatchupMultiplier} 倍（每天最多 ${DEFAULTS.llmCatchupMaxDailyTokenCap / 10000} 万 token），追上后自动恢复。关掉就一直按档位的速度审。`),
   llmCatchupBacklogThreshold: num('待审核超过多少条才加速', DEFAULTS.llmCatchupBacklogThreshold, 1, 100000, 1),
   llmCatchupMultiplier: num('加速时额度和每轮条数放大几倍', DEFAULTS.llmCatchupMultiplier, 1, 20, 0.5),
@@ -247,10 +246,10 @@ export function apply(ctx, rawConfig = {}) {
         log('info', `AI 补写：今日额度已用完（${b.used}/${cap} token${boosted ? `，待审核堆积已自动放大，平时 ${base}` : ''}），明天继续`)
       }
     }
-    // 1.5.0 补用法：排在复审前面（玩梗比删词更要紧）；单独一份每日额度，runUsageFill 自带开关、额度与积压门禁。
+    // 同一份每日额度依次给：审新词 → 给存量补用法 → 复审。前面用完额度后面就不跑（runUsageFill 自带开关与积压门禁）。
     let uf = null
     try {
-      if (cfg.llm.enabled && cfg.llm.usageFillEnabled) {
+      if (cfg.llm.enabled && cfg.llm.usageFillEnabled && !r?.overBudget) {
         uf = await brain.runUsageFill({ llm: ctx.llm, now: new Date() })
         if (uf?.checked) {
           const st = brain.usageStats()
@@ -260,7 +259,7 @@ export function apply(ctx, rawConfig = {}) {
     } catch (err) { log('warn', '补用法失败：' + String(err?.message || err).slice(0, 160)) }
     // 1.3.0 已收录复审：补写没超预算才跑（runRecheck 自带 llm/复审开关与待审核积压门禁）。
     try {
-      if (cfg.llm.enabled && cfg.llm.recheckEnabled && !r?.overBudget) {
+      if (cfg.llm.enabled && cfg.llm.recheckEnabled && !r?.overBudget && !uf?.overBudget) {
         const rc = await brain.runRecheck({ llm: ctx.llm, now: new Date() })
         if (rc?.checked) {
           const st = brain.recheckStats()

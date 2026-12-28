@@ -23,7 +23,7 @@ test('复审：词库来源排最前分批送审，human/locked 不进清单，�
     for (const t of ['词库普通词', '词库好梗']) {
       b.addCandidate({ title: t, reason: '词库导入', summary: t + '的词库原文', source: { name: 'dict', type: 'platform:memeDict' } })
       const rec = b.vault.locate(t)
-      assert.ok(b.applyEnrichment(rec.path, { isSlang: true, confidence: 0.95, definition: t + '的释义' }).accepted)
+      assert.ok(b.applyEnrichment(rec.path, { isSlang: true, confidence: 0.95, definition: t + '的释义', usage: t + '的用法' }).accepted)
     }
     // 普通来源 20 条 active：前两条故意用「不算梗」的词，梗词19 落在第二批
     for (let i = 0; i < 20; i++) addActive(b, i === 0 ? '比特币' : i === 1 ? '白衣天使' : '梗词' + i)

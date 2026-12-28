@@ -40,7 +40,7 @@ function makeCtx(dir) {
 const RAW = { cnmemeEnabled: false, biliHotEnabled: false, biliSuggestEnabled: false, tiebaHotEnabled: false, moegirlEnabled: false, llmEnabled: false, groupTermsEnabled: true, groupMinOccurrences: 1, groupMinSenders: 1, groupMinGroups: 1, officialJsonPath: '', v1DbPath: '' }
 
 test('入口：config 键与 DEFAULTS 一一对应；apply 注册工具/提示/钩子/面板/服务并能干净 dispose', async () => {
-  assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.5.0')
+  assert.equal(typeof mod.apply, 'function'); assert.equal(mod.name, '梗百科（MemeVault）'); assert.equal(mod.version, '1.6.0')
   assert.deepEqual(Object.keys(mod.config.shape).sort(), Object.keys(DEFAULTS).sort())
   assert.equal(mod.config.shape.vaultPath.value, '')
   assert.equal(mod.config.shape.injectMax.value, DEFAULTS.injectMax)
@@ -115,7 +115,7 @@ test('新默认值：6 小时间隔、B站/贴吧/萌娘/LLM/维基词典默认�
   assert.equal(sh.platformRequestGapMs.value, 1600)
   assert.equal(sh.wiktionaryDailyCap.value, 20)
   assert.equal(sh.wiktionaryRequestGapMs.value, 1600)
-  assert.equal(sh.llmDailyTokenCap.value, 30000)
+  assert.equal(sh.llmDailyTokenCap.value, 400000)
 assert.equal(sh.llmMaxTokensPerCall.value, 1200)
   assert.equal(sh.moegirlDailyCap.value, DEFAULTS.moegirlDailyCap)
   assert.equal(sh.gengbaikeEnabled.value, true)
@@ -142,5 +142,5 @@ test('设置页分组：每个可见键都存在、只出现一次；关键细�
   assert.equal(mod.default.configSections, mod.configSections)
   const c = mod.config.shape.collectLevel.desc, a = mod.config.shape.aiLevel.desc
   for (const t of ['少收', '正常', '多收', '每 6 小时', '484']) assert.ok(c.includes(t), '收新梗说明缺：' + t)
-  for (const t of ['省着用', '3 万 token', '每 10 分钟最多审 4 个', '一天大约能审 300 个词']) assert.ok(a.includes(t), 'AI 档位说明缺：' + t)
+  for (const t of ['省着用', '10 万 token', '40 万 token', '每 10 分钟最多审 4 个', '一天大约能审 400 个词', '共用']) assert.ok(a.includes(t), 'AI 档位说明缺：' + t)
 })

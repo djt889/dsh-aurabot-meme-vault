@@ -135,7 +135,7 @@ test('AI 审核更严：提示词列出不算梗的类别；线索类来源门�
     b.addCandidate({ title: '线索词', source: { name: 'b', type: 'platform:baiduHot' }, reason: '线索' })
     b.addCandidate({ title: '普通候选', source: { name: 's', type: 'site:geng8' }, reason: '站点' })
     const mid = (AUTO_ACCEPT + AUTO_ACCEPT_CLUE) / 2
-    const llm = { generate: async () => JSON.stringify({ is_slang: true, definition: '释义', confidence: mid }) }
+    const llm = { generate: async () => JSON.stringify({ is_slang: true, definition: '释义', usage: '用法', confidence: mid }) }
     const out = await enrichPending({ brain: b, llm, now: new Date() })
     assert.deepEqual(out.rejectedTitles, ['线索词']); assert.deepEqual(out.enrichedTitles, ['普通候选'])
     assert.equal(b.vault.locate('普通候选').status, 'active')
