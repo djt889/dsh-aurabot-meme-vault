@@ -44,14 +44,30 @@ test('每轮顺带给热梗：消息没提到梗也附几条，不重复、不�
     for (const t of ['针不戳', '绝绝子', '蚌埠住了']) assert.equal(b.addEntry({ title: t, summary: `${t}的释义` }).ok, true)
     b.addCandidate({ title: '待审词', source: 'test', summary: '还没审' })
     const out = b.composeInjection('中午一起吃饭')
-    assert.match(out, /最近热梗/)
+    assert.match(out, /备用热梗/)
     assert.doesNotMatch(out, /待审词|这条消息里提到/)
     assert.equal((out.match(/^\d+\. 「/gm) || []).length, 2)
     const both = b.composeInjection('今天真是针不戳')
-    assert.match(both, /这条消息里提到的梗：\n1\. 「针不戳」/)
+    assert.match(both, /这条消息里提到的梗（对方在玩，就顺着接一句）：\n1\. 「针不戳」/)
+    assert.match(both, /玩梗要领：拿梗接话，别解释梗/)
     assert.equal((both.match(/「针不戳」/g) || []).length, 1, '命中的梗不再出现在热梗里')
     b.close()
   } finally { env.cleanup() }
+})
+
+test('注入写法：先给怎么用和例句，释义压短；只写年份的用法不算；百科式释义拆出用途句', async () => {
+  const { memeCard } = await import('../lib/play.mjs')
+  assert.equal(memeCard(rec('红豆泥', { summary: '日语本当に的谐音，意思是真的吗。听到离谱消息时拿来追问。', usage: '约 2019 年流行', examples: ['红豆泥？这也太离谱了吧。'] })),
+    '「红豆泥」例：红豆泥？这也太离谱了吧。 ｜意思：日语本当に的谐音，意思是真的吗。听到离谱消息时拿来追问。')
+  assert.equal(memeCard(rec('你瞅啥', { summary: '东北街头的经典对白前半句，后半句接瞅你咋地。现在多用来搞笑模仿互相较劲的场面。' })),
+    '「你瞅啥」怎么用：现在多用来搞笑模仿互相较劲的场面。 ｜意思：东北街头的经典对白前半句，后半句接瞅你咋地。')
+  const marked = memeCard(rec('美肚莎', { summary: '来源 网友结合“美杜莎”谐音给孙颖莎起的外号。 用法 用于调侃比赛中衣服没塞好的小细节。' }))
+  assert.equal(marked, '「美肚莎」怎么用：用于调侃比赛中衣服没塞好的小细节。 ｜意思：网友结合“美杜莎”谐音给孙颖莎起的外号。')
+  assert.equal(memeCard(rec('看哭了', { summary: '来源 网友看正能量视频后说“给自己看哭了”，后来成了评论区公式。' })),
+    '「看哭了」常见说法：给自己看哭了 ｜意思：网友看正能量视频后说“给自己看哭了”，后来成了评论区公式。')
+  const long = memeCard(rec('长梗', { summary: '很长的释义'.repeat(80), usage: '用来'.repeat(80), examples: ['例句'.repeat(80)] }), 120)
+  assert.ok(long.length <= '「长梗」'.length + 120 + 4, long.length)
+  assert.equal(memeCard(rec('空梗', { summary: '' })), '「空梗」')
 })
 
 test('进了回收站的词，采集源再送来也不重建；恢复后照常合并', () => {
