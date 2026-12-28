@@ -144,3 +144,28 @@ test('设置页分组：每个可见键都存在、只出现一次；关键细�
   for (const t of ['少收', '正常', '多收', '每 6 小时', '484']) assert.ok(c.includes(t), '收新梗说明缺：' + t)
   for (const t of ['省着用', '10 万 token', '40 万 token', '每 10 分钟最多审 4 个', '一天大约能审 400 个词', '共用']) assert.ok(a.includes(t), 'AI 档位说明缺：' + t)
 })
+
+test('设置页好读：可见字段标题不超过 12 字、每页都有一句说明、常用在前高级在后', () => {
+  const sh = mod.config.shape
+  for (const s of mod.configSections) {
+    assert.ok(s.hint && s.hint.length <= 80, s.title + ' 页缺说明或太长')
+    for (const k of s.fields) {
+      assert.ok(sh[k]?.title, k + ' 缺标题')
+      assert.ok([...sh[k].title].length <= 12, `${k} 标题超过 12 字：${sh[k].title}`)
+      assert.ok(sh[k].desc, k + ' 缺说明')
+    }
+  }
+  const titles = mod.configSections.map((s) => s.title)
+  assert.equal(titles[0], '常用'); assert.match(titles.at(-1), /高级/)
+})
+
+test('usage 是 Markdown，内容跟 1.6.0 一致', () => {
+  const u = mod.usage
+  assert.equal(mod.default.usage, u)
+  for (const h of ['### 它怎么帮大肥鱼玩梗', '### 你可以这样说', '### 梗从哪来', '### 出了问题看哪里']) assert.ok(u.includes(h), '缺小节：' + h)
+  for (const t of ['cnmeme', '梗词库', '群里的新词', '梗库浏览', '回收站', '用法']) assert.ok(u.includes(t), 'usage 缺：' + t)
+  assert.ok(!u.includes('•'), '别再用纯文本圆点')
+  // 说法要对得上真工具：查梗、增改删恢复
+  const names = mod.TOOL_NAMES || []
+  for (const n of ['lookup_meme', 'meme_add', 'meme_update', 'meme_delete', 'meme_restore']) assert.ok(names.includes(n), '工具不存在：' + n)
+})
